@@ -809,6 +809,15 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.5; }
 .val-asm { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
 .val-asm .field label { font-size: 11px; }
 .val-asm .input { padding-top: 5px; padding-bottom: 5px; font-size: 12.5px; }
+.val-guide details { border-top: 1px solid var(--border-soft); padding: 0 16px; }
+.val-guide summary { cursor: pointer; padding: 12px 0; font-weight: 600; font-size: 13.5px; list-style: none; display: flex; align-items: center; gap: 8px; }
+.val-guide summary::-webkit-details-marker { display: none; }
+.val-guide summary::before { content: '›'; display: inline-block; width: 12px; color: var(--text-faint); transition: transform .15s; }
+.val-guide details[open] summary::before { transform: rotate(90deg); }
+.val-guide p, .val-guide ul { margin: 0 0 12px; font-size: 13px; line-height: 1.75; color: var(--text-dim); }
+.val-guide ul { padding-left: 20px; }
+.val-guide ul ul { margin: 2px 0 0; }
+.val-guide b { color: var(--text); font-weight: 600; }
 .val-asm-line { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin: 2px 0 8px; }
 .val-asm-line b { font-weight: 600; color: var(--text-dim); }
 .val-bar { position: relative; height: 44px; margin: 14px 4px 6px; }
