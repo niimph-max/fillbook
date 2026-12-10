@@ -412,6 +412,7 @@
                       {up ? '▲' : '▼'} {Math.abs(w.pctToday).toFixed(2)}%
                     </span>
                   )}
+                  {window.ValuationChip && <window.ValuationChip symbol={w.ticker} price={w.currentPrice} />}
                 </div>
                 <div style={{ fontSize: 12.5, color: g.active ? accent : 'var(--text-faint)', fontWeight: g.active ? 600 : 400, marginTop: 3 }}>{g.label}</div>
                 <div className="faint" style={{ fontSize: 11.5, marginTop: 1 }}>{g.sub}</div>
@@ -426,6 +427,7 @@
                   {up ? '▲' : '▼'} {Math.abs(w.pctToday).toFixed(2)}%
                 </span>
               )}
+              {window.ValuationChip && <window.ValuationChip symbol={w.ticker} price={w.currentPrice} />}
             </div>
           )}
 
@@ -482,6 +484,7 @@
           {w.pctToday != null ? (up ? '▲' : '▼') + ' ' + Math.abs(w.pctToday).toFixed(2) + '%' : '—'}
         </span>
         <span className="wl-row-metrics">
+          {window.ValuationChip && <window.ValuationChip symbol={w.ticker} price={w.currentPrice} />}
           {signalMode ? (
             <>
               {mini('BB', w.bbLower != null ? T.fmtNum(w.bbLower, 2) : '—', w.currentPrice != null && w.bbLower != null && w.currentPrice <= w.bbLower ? 'var(--accent-2)' : null)}

@@ -1,0 +1,264 @@
+/* ============================================================
+   valuation.jsx — หน้า "มูลค่าหุ้น" + ตัวกรอก + ป้าย
+   ------------------------------------------------------------
+   วิเคราะห์/คำนวณมูลค่าใน Qualtrim แล้วกรอกแค่ผล (แย่ / กลาง / ดี) ที่นี่
+   แอปเทียบกับราคาปัจจุบันให้ + ใช้ในเช็คก่อนเทรด (FBValue.checkRow) + ป้ายใน Watchlist
+   ข้อมูล: settings.valuations (ผ่าน Store.setValuation · ซิงก์ขึ้นคลาวด์กับ settings)
+   Exports window.ValuationPage, ValuationEditor, ValuationChip, ValuationPanel
+   ============================================================ */
+(function () {
+  const { useState, useEffect, useMemo } = React;
+  const { Icon, Field, NumInput } = window;
+
+  const QUALTRIM_URL = sym => `https://www.qualtrim.com/app/insights/${encodeURIComponent(sym)}`;
+  const TONE = { good: 'var(--pos-bright)', ok: 'var(--text-dim)', bad: 'var(--neg-bright)' };
+  const TONE_BG = { good: 'rgba(55,198,132,.13)', ok: 'var(--bg-elev-2, rgba(127,127,127,.12))', bad: 'rgba(229,72,77,.13)' };
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  // ---- ราคาล่าสุด (แคชในหน่วยความจำ 5 นาที กันยิง quote ซ้ำ) ----
+  const priceCache = {};
+  function usePrices(symbols, known) {
+    const [, bump] = useState(0);
+    const key = symbols.join(',');
+    useEffect(() => {
+      if (!window.fetchQuote) return;
+      let dead = false;
+      const need = symbols.filter(s => known[s] == null && !(priceCache[s] && Date.now() - priceCache[s].t < 300000));
+      (async () => {
+        for (let i = 0; i < need.length && !dead; i += 4) {
+          await Promise.all(need.slice(i, i + 4).map(s => window.fetchQuote(s).then(q => {
+            if (q && q.c != null) priceCache[s] = { p: +q.c, t: Date.now() };
+          }, () => {})));
+          if (!dead) bump(x => x + 1);
+        }
+      })();
+      return () => { dead = true; };
+    }, [key]);
+    const out = {};
+    symbols.forEach(s => { out[s] = known[s] != null ? known[s] : (priceCache[s] ? priceCache[s].p : null); });
+    return out;
+  }
+
+  // ---- ป้ายเล็ก (Watchlist / หน้าอื่น) ----
+  function ValuationChip({ symbol, price, settings }) {
+    const all = window.useSettings();   // เรียก hook เสมอ (ลำดับ hook คงที่)
+    const S = settings || all;
+    const V = window.FBValue;
+    const v = V && V.get(S, symbol);
+    if (!v) return null;
+    const z = V.zone(v, price);
+    const old = V.stale(v);
+    const tone = z ? z.tone : 'ok';
+    const txt = z ? z.short + (z.gapPct != null ? ' ' + (z.gapPct >= 0 ? '-' : '+') + Math.abs(z.gapPct).toFixed(0) + '%' : '') : 'มูลค่า ' + V.fmt(v.base);
+    return (
+      <span title={'มูลค่า ' + V.rangeText(v) + (old ? ' · ควรอัปเดต' : '')}
+        style={{ fontSize: 11, fontWeight: 600, padding: '2px 8px', borderRadius: 20, whiteSpace: 'nowrap', background: TONE_BG[tone], color: TONE[tone] }}>
+        {txt}{old ? ' · เก่า' : ''}
+      </span>
+    );
+  }
+
+  // ---- ตัวกรอกมูลค่า 1 หุ้น ----
+  function ValuationEditor({ symbol, onDone, compact }) {
+    const V = window.FBValue;
+    const cur = window.Store.getValuation(symbol);
+    const [v, setV] = useState(() => cur || { bear: null, base: null, bull: null, date: today(), note: '' });
+    const [ok, setOk] = useState(false);
+    useEffect(() => { setV(window.Store.getValuation(symbol) || { bear: null, base: null, bull: null, date: today(), note: '' }); setOk(false); }, [symbol]);
+    const set = (k, x) => { setV(s => ({ ...s, [k]: x })); setOk(false); };
+    const problem = V.orderProblem(V.clean(v));
+    const empty = !V.clean(v);
+    const save = () => {
+      window.Store.setValuation(symbol, { ...v, date: v.date || today() });
+      setOk(true);
+      if (onDone) onDone();
+    };
+    const remove = () => { window.Store.setValuation(symbol, null); if (onDone) onDone(); };
+    return (
+      <div data-ozl-skip>
+        <div className="val-grid">
+          <Field label="กรณีแย่" hint="Bear"><NumInput value={v.bear} onChange={x => set('bear', x)} placeholder="0.00" /></Field>
+          <Field label="กรณีกลาง" hint="Base"><NumInput value={v.base} onChange={x => set('base', x)} placeholder="0.00" /></Field>
+          <Field label="กรณีดี" hint="Bull"><NumInput value={v.bull} onChange={x => set('bull', x)} placeholder="0.00" /></Field>
+          <Field label="วันที่ประเมิน"><input className="input" type="date" value={v.date || ''} onChange={e => set('date', e.target.value)} /></Field>
+        </div>
+        <Field label="โน้ต" hint="สมมติฐานที่ใช้ เช่น โตปีละ 15% · P/FCF 25">
+          <textarea className="input" rows={compact ? 2 : 3} value={v.note || ''} onChange={e => set('note', e.target.value)}
+            placeholder="เช่น Base: รายได้โต 15%/ปี 5 ปี · FCF margin 30% · P/FCF ปลายทาง 25 · ผลตอบแทนที่ต้องการ 10%" style={{ resize: 'vertical', width: '100%' }} />
+        </Field>
+        {problem && <div style={{ fontSize: 12, color: 'var(--warn, #d8a229)', marginTop: 6 }}>⚠️ {problem} — เช็คตัวเลขอีกที</div>}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 12 }}>
+          <button className="btn btn-primary btn-sm" onClick={save} disabled={empty}><Icon name="check" size={14} />บันทึก</button>
+          <a className="btn btn-ghost btn-sm" href={QUALTRIM_URL(symbol)} target="_blank" rel="noopener noreferrer"><Icon name="arrow" size={14} />เปิด {symbol} ใน Qualtrim</a>
+          {cur && <button className="btn btn-ghost btn-sm" onClick={remove} style={{ color: 'var(--neg-bright)' }}><Icon name="trash" size={14} />ลบ</button>}
+          {onDone && <button className="btn btn-ghost btn-sm" onClick={onDone}>ปิด</button>}
+          {ok && !onDone && <span className="faint" style={{ fontSize: 12 }}>บันทึกแล้ว ✓</span>}
+        </div>
+      </div>
+    );
+  }
+
+  // ---- แถบสรุปราคาเทียบมูลค่า (ใช้ทั้งในหน้า + แท็บในหน้าต่างหุ้น) ----
+  function RangeBar({ v, price }) {
+    const V = window.FBValue;
+    const pts = [v.bear, v.base, v.bull, price].filter(x => x != null);
+    if (pts.length < 2) return null;
+    const lo = Math.min(...pts) * 0.92, hi = Math.max(...pts) * 1.08;
+    const pos = x => ((x - lo) / (hi - lo) * 100) + '%';
+    const z = V.zone(v, price);
+    return (
+      <div className="val-bar" aria-hidden="true">
+        {v.bear != null && v.bull != null && <div className="val-bar-range" style={{ left: pos(v.bear), width: `calc(${pos(v.bull)} - ${pos(v.bear)})` }} />}
+        {[['bear', 'แย่'], ['base', 'กลาง'], ['bull', 'ดี']].map(([k, l]) => v[k] != null && (
+          <div key={k} className="val-bar-tick" style={{ left: pos(v[k]) }}><span>{l} {V.fmt(v[k])}</span></div>
+        ))}
+        {price != null && <div className="val-bar-price" style={{ left: pos(price), background: z ? TONE[z.tone] : 'var(--text)' }} title={'ราคา ' + V.fmt(price)} />}
+      </div>
+    );
+  }
+
+  // ---- แท็บ "มูลค่า" ในหน้าต่างหุ้น (tickerchart) ----
+  function ValuationPanel({ symbol }) {
+    const settings = window.useSettings();
+    const V = window.FBValue;
+    const v = V.get(settings, symbol);
+    const prices = usePrices([symbol], {});
+    const price = prices[symbol];
+    const z = v && V.zone(v, price);
+    return (
+      <div className="tc-news">
+        <div className="tc-news-scroll" style={{ padding: 16 }}>
+          {v && (
+            <div className="card card-pad" style={{ marginBottom: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+                <span style={{ fontWeight: 700 }}>ราคา {price != null ? V.fmt(price) : '…'}</span>
+                {z && <ValuationChip symbol={symbol} price={price} settings={settings} />}
+                {z && <span className="faint" style={{ fontSize: 12 }}>{z.label}</span>}
+              </div>
+              <RangeBar v={v} price={price} />
+            </div>
+          )}
+          <ValuationEditor symbol={symbol} compact />
+          <div className="faint" style={{ fontSize: 11.5, marginTop: 12, lineHeight: 1.6 }}>
+            คำนวณมูลค่าใน Qualtrim (DCF / fair value) แล้วกรอกผล 3 กรณีที่นี่ — แอปจะเทียบกับราคาให้ และโชว์ในหน้าเช็คก่อนเทรด + Watchlist
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ---- หน้า "มูลค่าหุ้น" ----
+  function ValuationPage() {
+    const T = window.TL;
+    const V = window.FBValue;
+    const state = window.useStore();
+    const settings = window.useSettings();
+    const wl = window.useWatchlist ? window.useWatchlist() : [];
+    const vals = settings.valuations || {};
+    const [edit, setEdit] = useState(null);
+    const [add, setAdd] = useState('');
+
+    // หุ้นที่เกี่ยวข้อง: ที่ประเมินแล้ว + Watchlist + หุ้นที่ถือ + ออปชั่นที่เปิดอยู่
+    const { list, known } = useMemo(() => {
+      const tags = {}, known = {};
+      const tag = (s, t) => { s = String(s || '').toUpperCase().trim(); if (!s || /[^A-Z0-9.\-]/.test(s)) return; (tags[s] = tags[s] || new Set()).add(t); };
+      Object.keys(vals).forEach(s => tag(s, ''));
+      (wl || []).forEach(w => { tag(w.ticker, 'Watchlist'); if (w.currentPrice != null) known[String(w.ticker).toUpperCase().trim()] = +w.currentPrice; });
+      try { (T.positionsSummary ? T.positionsSummary(state.positions).held : []).forEach(r => tag(r.ticker, 'ถือหุ้น')); } catch (e) { /* ignore */ }
+      state.trades.filter(t => (t.assetType || 'option') === 'option' && t.status === 'Opened').forEach(t => tag(t.ticker, 'ออปชั่น'));
+      return { list: Object.keys(tags).sort().map(s => ({ sym: s, tags: [...tags[s]].filter(Boolean) })), known };
+    }, [state.trades, state.positions, wl, Object.keys(vals).join(',')]);
+
+    const prices = usePrices(list.map(r => r.sym), known);
+    const rows = list.map(r => {
+      const v = V.get(settings, r.sym);
+      return { ...r, v, price: prices[r.sym], z: v ? V.zone(v, prices[r.sym]) : null };
+    });
+    const valued = rows.filter(r => r.v).sort((a, b) => ((b.z && b.z.gapPct) ?? -1e9) - ((a.z && a.z.gapPct) ?? -1e9));
+    const todo = rows.filter(r => !r.v);
+    const cheap = valued.filter(r => r.z && r.z.tone === 'good').length;
+    const oldN = valued.filter(r => V.stale(r.v)).length;
+
+    const addSym = () => {
+      const s = add.toUpperCase().trim();
+      if (!s || /[^A-Z0-9.\-]/.test(s)) return;
+      setEdit(s); setAdd('');
+    };
+
+    const renderRow = r => (
+      <div className="val-row" key={r.sym}>
+        <div className="val-row-main" onClick={() => setEdit(edit === r.sym ? null : r.sym)}>
+          <span className="tkr" style={{ fontSize: 14, minWidth: 58 }}>{r.sym}</span>
+          <span className="num" style={{ fontWeight: 600, minWidth: 64 }}>{r.price != null ? V.fmt(r.price) : '…'}</span>
+          {r.v ? (
+            <>
+              <span className="num faint val-row-range">{V.rangeText(r.v)}</span>
+              <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                <ValuationChip symbol={r.sym} price={r.price} settings={settings} />
+              </span>
+            </>
+          ) : (
+            <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+              {r.tags.map(t => <span key={t} className="faint" style={{ fontSize: 11 }}>{t}</span>)}
+              <span className="btn btn-ghost btn-sm" style={{ pointerEvents: 'none' }}><Icon name="plus" size={13} />กรอก</span>
+            </span>
+          )}
+        </div>
+        {edit === r.sym && (
+          <div className="val-row-edit">
+            {r.v && <RangeBar v={r.v} price={r.price} />}
+            {r.v && r.v.note && <div className="faint" style={{ fontSize: 12, margin: '4px 0 10px', whiteSpace: 'pre-wrap' }}>{r.v.note}</div>}
+            <ValuationEditor symbol={r.sym} onDone={() => setEdit(null)} compact />
+          </div>
+        )}
+      </div>
+    );
+
+    const extra = edit && !rows.some(r => r.sym === edit) ? edit : null;   // หุ้นที่เพิ่งพิมพ์เพิ่ม
+
+    return (
+      <div className="content" data-ozl-skip>
+        <div className="faint" style={{ fontSize: 12.5, marginBottom: 12, lineHeight: 1.6 }}>
+          คำนวณมูลค่าใน Qualtrim แล้วกรอกผล 3 กรณี (แย่ / กลาง / ดี) — แอปเทียบกับราคาให้ และโชว์ในเช็คก่อนเทรด + Watchlist
+        </div>
+
+        <div className="val-kpis">
+          <div className="card card-pad"><div className="faint" style={{ fontSize: 12 }}>ประเมินแล้ว</div><div className="num" style={{ fontSize: 22, fontWeight: 700 }}>{valued.length}</div></div>
+          <div className="card card-pad"><div className="faint" style={{ fontSize: 12 }}>ราคาต่ำกว่ามูลค่ากลาง</div><div className="num" style={{ fontSize: 22, fontWeight: 700, color: cheap ? 'var(--pos-bright)' : undefined }}>{cheap}</div></div>
+          <div className="card card-pad"><div className="faint" style={{ fontSize: 12 }}>ควรอัปเดต (&gt;{V.STALE_DAYS} วัน)</div><div className="num" style={{ fontSize: 22, fontWeight: 700, color: oldN ? 'var(--warn, #d8a229)' : undefined }}>{oldN}</div></div>
+        </div>
+
+        <div className="card" style={{ marginTop: 14 }}>
+          <div className="card-head val-head">
+            <span style={{ fontWeight: 700 }}>ที่ประเมินแล้ว</span>
+            <span className="faint" style={{ fontSize: 12 }}>เรียงจากถูกที่สุด (ราคาต่ำกว่ามูลค่ากลางมากสุด)</span>
+            <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6 }}>
+              <input className="input" style={{ width: 110, textTransform: 'uppercase' }} placeholder="เพิ่มหุ้น" value={add}
+                onChange={e => setAdd(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addSym(); }} />
+              <button className="btn btn-sm" onClick={addSym}><Icon name="plus" size={13} />เพิ่ม</button>
+            </span>
+          </div>
+          {extra && renderRow({ sym: extra, tags: [], v: null, price: null })}
+          {valued.length ? valued.map(renderRow)
+            : !extra && <div className="faint" style={{ padding: '18px 16px', fontSize: 13 }}>ยังไม่มีหุ้นที่ประเมิน — กด "กรอก" ที่หุ้นด้านล่าง หรือพิมพ์ชื่อหุ้นแล้วกดเพิ่ม</div>}
+        </div>
+
+        {todo.length > 0 && (
+          <div className="card" style={{ marginTop: 14 }}>
+            <div className="card-head val-head">
+              <span style={{ fontWeight: 700 }}>ยังไม่ได้ประเมิน</span>
+              <span className="faint" style={{ fontSize: 12, marginLeft: 8 }}>หุ้นใน Watchlist · ที่ถือ · ที่มีออปชั่นเปิดอยู่</span>
+            </div>
+            {todo.map(renderRow)}
+          </div>
+        )}
+
+        <div className="faint" style={{ fontSize: 11.5, marginTop: 14, lineHeight: 1.7 }}>
+          มูลค่าเป็นประมาณการจากสมมติฐานของเราเอง ไม่ใช่ราคาเป้าหมาย · ควรอัปเดตหลังบริษัทประกาศงบทุกไตรมาส · ข้อมูลเพื่อการศึกษา ไม่ใช่คำแนะนำการลงทุน
+        </div>
+      </div>
+    );
+  }
+
+  Object.assign(window, { ValuationPage, ValuationEditor, ValuationChip, ValuationPanel });
+})();

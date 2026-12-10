@@ -33,7 +33,7 @@
 - โดเมน `fillbookapp.com` ซื้อผ่าน **Netlify** (ราว มิ.ย. 2026) — ต่ออายุ + จัดการ DNS ที่ Netlify (Domains) · เว็บเสิร์ฟจาก GitHub Pages · ห้ามลบ DNS record ที่ชี้ไป GitHub Pages
 - แอปใช้ React 18 UMD + Babel standalone (JSX แปลงในเบราว์เซอร์) — แต่ละ `<script type="text/babel">` แยก scope → แชร์ของผ่าน `Object.assign(window, {...})`
 - Supabase: config ที่ `js/supabase-config.js` (มีแค่ URL + **anon key** ซึ่งเปิดเผยได้โดยออกแบบ ตัวกันจริงคือ RLS) · **ห้าม commit service key**
-- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v49`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
+- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v50`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
 
 ```
 index.html        หน้าแรก (ข่าว + ความรู้) — ไทยล้วน ไม่โหลด i18n
@@ -92,6 +92,13 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 - sev `note` (ฟ้า) = ข้อมูล ไม่นับใน "x/y ผ่าน" · ปุ่มยืนยัน: แผนออกต้องครบ + มีข้อแดงต้องพิมพ์เหตุผล → แผนเก็บใน `settings.plans` (type, type_override, thesis, invalidation, earnPlan, redReason, checks) · "เปิดเป็นเทรด" ใส่แผนทั้งหมดลง openNote
 - ทดสอบ: TC1–TC4 ใน spec ผ่าน · TC3 (CSP) แถวเดิมเหมือนเดิมทุกข้อ (เพิ่มแค่ 2 แถวธีม)
 
+## 5.0.1 มูลค่าหุ้น (valuation.js + valuation.jsx)
+
+- เจ้าของคำนวณมูลค่าใน **Qualtrim** (สมัครสมาชิกอยู่) แล้วกรอกแค่ผล 3 กรณี: แย่ / กลาง / ดี (bear/base/bull ต่อหุ้น) + วันที่ประเมิน + โน้ตสมมติฐาน · **แอปไม่คำนวณ DCF เอง**
+- เก็บใน `settings.valuations[SYMBOL] = { bear, base, bull, date, note }` (ซิงก์ผ่านแถว `__watchlist__` เหมือน settings อื่น) · `Store.getValuation / setValuation`
+- `js/valuation.js` = ฟังก์ชันล้วน `window.FBValue` (zone ราคาเทียบมูลค่า, stale > 100 วัน, `checkRow`) · `js/valuation.jsx` = หน้า `#value` "มูลค่าหุ้น" (รายการหุ้นที่ประเมิน + Watchlist/ที่ถือ/ออปชั่นที่เปิด ที่ยังไม่ประเมิน) · แท็บ "มูลค่า" ในหน้าต่างหุ้น (tickerchart) · ป้ายใน Watchlist
+- เช็คก่อนเทรด: แถว "มูลค่าหุ้น (จาก Qualtrim)" เป็น sev `note` เสมอ (ไม่นับผ่าน/ไม่ผ่าน ไม่เปลี่ยนผลกฎ CREDIT) · Sell Put/Bull Put เทียบ strike ขาขายกับมูลค่า · Sell Call/Bear Call เทียบกับกรณีดี · ประเภทอื่นเทียบราคาหุ้น
+
 ## 5.1 AI (กลุ่ม fillbook — ใช้ร่วมกับแอปอื่นของเจ้าของได้)
 
 - แอปเรียก **Edge Function `fillbook-ai`** เท่านั้น (`supabase/functions/fillbook-ai/index.ts` — วางใน Supabase Dashboard เอง) · **ห้ามใส่ API key ในโค้ด**
@@ -130,6 +137,8 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 | #17 | หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (ค้นเว็บ) |
 | #18 | ค้นเว็บได้ 5 ครั้ง/คำถาม (ปรับได้ด้วย `FILLBOOK_AI_MAX_SEARCHES`) + สั่งให้ค้นอย่างคุ้ม
 | #19 | ปุ่มแชร์ Facebook · X · Threads · คัดลอกลิงก์ ในหน้าอ่าน Market Digest สาธารณะ |
+| #29 | หน้า "มูลค่าหุ้น" — กรอกมูลค่าแย่/กลาง/ดี จาก Qualtrim · เทียบราคา · แถวในเช็คก่อนเทรด · ป้ายใน Watchlist |
+| #28 | สรุปเช้า (repo `options-digest`) ดึงพอร์ตจริงจาก Fillbook |
 | #27 | หน้า Market Digest ในแอปแบ่งแท็บ ☀️ สรุปเช้า / 🌙 สรุปเย็น (คลังสรุป 19:00 ย้อนหลังทั้งหมด) |
 | #26 | เลือกรุ่น Claude ต่องานได้ผ่าน Secrets · สรุป 19:00 ใช้ Sonnet 5.5 + ค้น 5 ครั้ง (ลดจาก ~$1/วัน) |
 | #24 | สรุป "เตรียมเทรดคืนนี้" 19:00 น. จ.–ศ. (pg_cron → fillbook-ai → `fillbook_briefs` → การ์ดบน Dashboard) |

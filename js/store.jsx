@@ -445,6 +445,19 @@
       notify(); sbSaveWatchlist();
     },
 
+    // ---- มูลค่าที่เหมาะสมต่อ ticker (กรอกจาก Qualtrim · ซิงก์ผ่าน settings.valuations) ----
+    getValuation(sym) { return window.FBValue ? window.FBValue.get(root.settings, sym) : null; },
+    getValuations() { return (root.settings && root.settings.valuations) || {}; },
+    setValuation(sym, v) {
+      const k = String(sym || '').toUpperCase().trim();
+      if (!k) return;
+      const m = { ...((root.settings && root.settings.valuations) || {}) };
+      const c = v && window.FBValue ? window.FBValue.clean(v) : null;
+      if (c) m[k] = c; else delete m[k];
+      root = { ...root, settings: { ...(root.settings || {}), valuations: m } };
+      notify(); sbSaveWatchlist();
+    },
+
     // ---- trades ----
     addTrade(t) {
       const trade = { id: nextId(), ...t, portfolioId: root.current };

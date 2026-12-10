@@ -20,7 +20,7 @@
   let _open = null;
   window.openTickerChart = function (symbol, tab) {
     if (_open && symbol) {
-      const t = (tab === 'news' || tab === 'financials' || tab === 'info') ? tab : 'chart';
+      const t = (tab === 'news' || tab === 'financials' || tab === 'info' || tab === 'value') ? tab : 'chart';
       _open(String(symbol).toUpperCase().trim(), t);
     }
   };
@@ -343,6 +343,11 @@
               <button className={'tc-tab' + (tab === 'financials' ? ' active' : '')} role="tab" aria-selected={tab === 'financials'} onClick={() => setTab('financials')}>
                 <Icon name="finance" size={14} />งบการเงิน
               </button>
+              {window.ValuationPanel && (
+                <button className={'tc-tab' + (tab === 'value' ? ' active' : '')} role="tab" aria-selected={tab === 'value'} onClick={() => setTab('value')}>
+                  <Icon name="target" size={14} />มูลค่า
+                </button>
+              )}
               <button className={'tc-tab' + (tab === 'news' ? ' active' : '')} role="tab" aria-selected={tab === 'news'} onClick={() => setTab('news')}>
                 <Icon name="summary" size={14} />ข่าว
               </button>
@@ -375,6 +380,7 @@
             {tab === 'news' && <NewsPanel symbol={symbol} />}
             {tab === 'financials' && <FinancialsPanel symbol={symbol} />}
             {tab === 'info' && <FundamentalsPanel symbol={symbol} />}
+            {tab === 'value' && window.ValuationPanel && <window.ValuationPanel symbol={symbol} />}
           </div>
         </div>
       </>

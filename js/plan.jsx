@@ -184,6 +184,9 @@
         openSame.length ? `เปิดอยู่แล้ว ${openSame.length} ไม้ (${T.fmtMoney(openTickerRisk)}) + ไม้นี้` : 'ยังไม่มีไม้เปิดในตัวนี้',
         tickerPct.toFixed(1) + '%');
       theme();
+      // มูลค่าหุ้น (กรอกจาก Qualtrim) — sev 'note' = ข้อมูลเท่านั้น ไม่นับผ่าน/ไม่ผ่าน ไม่เปลี่ยนผลกฎเดิม
+      if (sym && window.FBValue) out.push(window.FBValue.checkRow(f.strategy, window.FBValue.get(settings, sym),
+        { strike: f.strike, spot: m.spot != null ? m.spot : f.spot, today: todayStr() }));
 
       // ---- DEBIT_SPREAD / LONG_OPTION / UNKNOWN: กฎใหม่ตาม spec ----
       if (type !== 'CREDIT') {
@@ -235,7 +238,7 @@
         `ปิดที่กำไร ${f.targetPct || '—'}% · ตัดขาดทุนที่ ${f.stopMult || '—'}× พรีเมียม · ปิดเมื่อเหลือ ${f.closeDte || '—'} DTE`,
         (f.targetPct && f.closeDte) ? 'ตั้งแล้ว' : 'ยังไม่ตั้ง');
       return out;
-    }, [f, type, risk, riskPct, tickerPct, dte, earn, macro.length, w, nlv, cash, annRor, themePositions, recentOpens.length, JSON.stringify(CS)]);
+    }, [f, type, risk, riskPct, tickerPct, dte, earn, macro.length, w, nlv, cash, annRor, themePositions, recentOpens.length, JSON.stringify(CS), settings.valuations]);
 
     const fails = checks.filter(c => c.sev === 'fail').length;
     const warns = checks.filter(c => c.sev === 'warn').length;
