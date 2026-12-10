@@ -156,7 +156,7 @@
     const wl = window.useWatchlist ? window.useWatchlist() : [];
     const vals = settings.valuations || {};
     const [edit, setEdit] = useState(null);
-    const [add, setAdd] = useState('');
+    const [q, setQ] = useState('');   // ช่องค้นหา (ใช้เพิ่มหุ้นใหม่ได้ด้วย)
 
     // หุ้นที่เกี่ยวข้อง: ที่ประเมินแล้ว + Watchlist + หุ้นที่ถือ + ออปชั่นที่เปิดอยู่
     const { list, known } = useMemo(() => {
@@ -174,15 +174,21 @@
       const v = V.get(settings, r.sym);
       return { ...r, v, price: prices[r.sym], z: v ? V.zone(v, prices[r.sym]) : null };
     });
-    const valued = rows.filter(r => r.v).sort((a, b) => ((b.z && b.z.gapPct) ?? -1e9) - ((a.z && a.z.gapPct) ?? -1e9));
-    const todo = rows.filter(r => !r.v);
-    const cheap = valued.filter(r => r.z && r.z.tone === 'good').length;
-    const oldN = valued.filter(r => V.stale(r.v)).length;
+    const qq = q.toUpperCase().trim();
+    const hit = r => !qq || r.sym.includes(qq);
+    const allValued = rows.filter(r => r.v);
+    const valued = allValued.filter(hit).sort((a, b) => ((b.z && b.z.gapPct) ?? -1e9) - ((a.z && a.z.gapPct) ?? -1e9));
+    const todo = rows.filter(r => !r.v && hit(r));
+    const cheap = allValued.filter(r => r.z && r.z.tone === 'good').length;
+    const oldN = allValued.filter(r => V.stale(r.v)).length;
 
-    const addSym = () => {
-      const s = add.toUpperCase().trim();
-      if (!s || /[^A-Z0-9.\-]/.test(s)) return;
-      setEdit(s); setAdd('');
+    // พิมพ์ชื่อหุ้นที่ยังไม่มีในรายการ → เพิ่มใหม่ได้
+    const canAdd = !!qq && !/[^A-Z0-9.\-]/.test(qq) && !rows.some(r => r.sym === qq) && edit !== qq;
+    const addSym = s => { setEdit(s); setQ(''); };
+    const onEnter = () => {
+      const m = [...valued, ...todo];
+      if (m.length === 1) setEdit(m[0].sym);
+      else if (canAdd) addSym(qq);
     };
 
     const renderRow = r => (
@@ -222,6 +228,14 @@
           คำนวณมูลค่าใน Qualtrim แล้วกรอกผล 3 กรณี (แย่ / กลาง / ดี) — แอปเทียบกับราคาให้ และโชว์ในเช็คก่อนเทรด + Watchlist
         </div>
 
+        <div className="val-search">
+          <Icon name="search" size={15} style={{ color: 'var(--text-faint)' }} />
+          <input className="input" placeholder="ค้นหาหุ้น หรือพิมพ์ชื่อหุ้นใหม่เพื่อเพิ่ม" value={q} autoComplete="off" spellCheck={false}
+            onChange={e => setQ(e.target.value.toUpperCase())} onKeyDown={e => { if (e.key === 'Enter') onEnter(); if (e.key === 'Escape') setQ(''); }} />
+          {q && <button className="btn btn-ghost btn-sm" onClick={() => setQ('')} aria-label="ล้าง"><Icon name="close" size={13} /></button>}
+          {canAdd && <button className="btn btn-sm" onClick={() => addSym(qq)}><Icon name="plus" size={13} />เพิ่ม {qq}</button>}
+        </div>
+
         <div className="val-kpis">
           <div className="card card-pad"><div className="faint" style={{ fontSize: 12 }}>ประเมินแล้ว</div><div className="num" style={{ fontSize: 22, fontWeight: 700 }}>{valued.length}</div></div>
           <div className="card card-pad"><div className="faint" style={{ fontSize: 12 }}>ราคาต่ำกว่ามูลค่ากลาง</div><div className="num" style={{ fontSize: 22, fontWeight: 700, color: cheap ? 'var(--pos-bright)' : undefined }}>{cheap}</div></div>
@@ -232,15 +246,10 @@
           <div className="card-head val-head">
             <span style={{ fontWeight: 700 }}>ที่ประเมินแล้ว</span>
             <span className="faint" style={{ fontSize: 12 }}>เรียงจากถูกที่สุด (ราคาต่ำกว่ามูลค่ากลางมากสุด)</span>
-            <span style={{ marginLeft: 'auto', display: 'inline-flex', gap: 6 }}>
-              <input className="input" style={{ width: 110, textTransform: 'uppercase' }} placeholder="เพิ่มหุ้น" value={add}
-                onChange={e => setAdd(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') addSym(); }} />
-              <button className="btn btn-sm" onClick={addSym}><Icon name="plus" size={13} />เพิ่ม</button>
-            </span>
           </div>
           {extra && renderRow({ sym: extra, tags: [], v: null, price: null })}
           {valued.length ? valued.map(renderRow)
-            : !extra && <div className="faint" style={{ padding: '18px 16px', fontSize: 13 }}>ยังไม่มีหุ้นที่ประเมิน — กด "กรอก" ที่หุ้นด้านล่าง หรือพิมพ์ชื่อหุ้นแล้วกดเพิ่ม</div>}
+            : !extra && <div className="faint" style={{ padding: '18px 16px', fontSize: 13 }}>{qq ? 'ไม่พบ "' + qq + '" ในหุ้นที่ประเมินแล้ว' : 'ยังไม่มีหุ้นที่ประเมิน — กด "กรอก" ที่หุ้นด้านล่าง หรือพิมพ์ชื่อหุ้นในช่องค้นหาแล้วกดเพิ่ม'}</div>}
         </div>
 
         {todo.length > 0 && (
