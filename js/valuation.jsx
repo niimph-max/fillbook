@@ -61,6 +61,7 @@
   // ---- ตัวกรอกมูลค่า 1 หุ้น ----
   function ValuationEditor({ symbol, onDone, compact }) {
     const V = window.FBValue;
+    const settings = window.useSettings();
     const cur = window.Store.getValuation(symbol);
     const [v, setV] = useState(() => cur || { bear: null, base: null, bull: null, date: today(), note: '' });
     const [ok, setOk] = useState(false);
@@ -69,7 +70,7 @@
     const problem = V.orderProblem(V.clean(v));
     const empty = !V.clean(v);
     const save = () => {
-      window.Store.setValuation(symbol, { ...v, date: v.date || today() });
+      window.Store.setValuation(symbol, { ...v, date: v.date || today(), ret: V.desiredReturn(settings) });
       setOk(true);
       if (onDone) onDone();
     };
@@ -133,11 +134,15 @@
   // ---- สรุปสมมติฐาน 3 กรณี (ถ้ามี) ----
   function AsmLine({ v }) {
     const V = window.FBValue;
+    const settings = window.useSettings();
+    const cur = V.desiredReturn(settings);
     const parts = [['bear', 'แย่'], ['base', 'กลาง'], ['bull', 'ดี']].map(([k, l]) => [l, V.asmText(v, k)]).filter(p => p[1]);
-    if (!parts.length) return null;
+    if (!parts.length && v.ret == null) return null;
+    const diff = v.ret != null && v.ret !== cur;
     return (
       <div className="faint val-asm-line">
         {parts.map(([l, t]) => <span key={l}><b>{l}</b> {t}</span>)}
+        {v.ret != null && <span style={diff ? { color: 'var(--warn, #d8a229)' } : null}><b>ผลตอบแทนที่ต้องการ</b> {V.fmt(v.ret)}%{diff ? ' (ตอนนี้ตั้งไว้ ' + V.fmt(cur) + '% — ควรคำนวณใหม่)' : ''}</span>}
       </div>
     );
   }
@@ -329,6 +334,15 @@
     const vals = settings.valuations || {};
     const [edit, setEdit] = useState(null);
     const [q, setQ] = useState('');   // ช่องค้นหา (ใช้เพิ่มหุ้นใหม่ได้ด้วย)
+    // ผลตอบแทนที่ต้องการ (ตัวเดียวใช้ทุกหุ้น) → settings.valuationReturn
+    const ret = V.desiredReturn(settings);
+    const [retDraft, setRetDraft] = useState(String(ret));
+    useEffect(() => { setRetDraft(String(ret)); }, [ret]);
+    const saveRet = () => {
+      const x = parseFloat(retDraft);
+      if (!(x > 0 && x <= 50)) { setRetDraft(String(ret)); return; }
+      if (x !== ret) window.Store.setSettings({ valuationReturn: x });
+    };
 
     // หุ้นที่เกี่ยวข้อง: ที่ประเมินแล้ว + Watchlist + หุ้นที่ถือ + ออปชั่นที่เปิดอยู่
     const { list, known } = useMemo(() => {
@@ -399,6 +413,18 @@
       <div className="content" data-ozl-skip>
         <div className="faint" style={{ fontSize: 12.5, marginBottom: 12, lineHeight: 1.6 }}>
           คำนวณมูลค่าใน Qualtrim แล้วกรอกผล 3 กรณี (แย่ / กลาง / ดี) — แอปเทียบกับราคาให้ และโชว์ในเช็คก่อนเทรด + Watchlist
+        </div>
+
+        <div className="val-ret card">
+          <div>
+            <div style={{ fontWeight: 600, fontSize: 13.5 }}>ผลตอบแทนที่ต้องการ <span className="faint" style={{ fontWeight: 400, fontSize: 12 }}>Desired return</span></div>
+            <div className="faint" style={{ fontSize: 12, marginTop: 2 }}>ใส่ตัวเดียวกันในช่อง Desired Return ของ Qualtrim ทุกหุ้น จะได้เทียบกันได้</div>
+          </div>
+          <div className="val-ret-input">
+            <input className="input num" type="number" step="0.5" min="1" max="50" value={retDraft}
+              onChange={e => setRetDraft(e.target.value)} onBlur={saveRet} onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); }} />
+            <span>% ต่อปี</span>
+          </div>
         </div>
 
         <div className="val-search">

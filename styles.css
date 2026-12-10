@@ -822,6 +822,9 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.5; }
 .val-terms dt { font-weight: 700; color: var(--text); margin: 12px 0 4px; font-size: 12.5px; }
 .val-terms dt:first-child { margin-top: 0; }
 .val-terms dd { margin: 0 0 5px 0; padding-left: 12px; border-left: 2px solid var(--border-soft); }
+.val-ret { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 12px; }
+.val-ret-input { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-dim); white-space: nowrap; }
+.val-ret-input .input { width: 84px; text-align: right; font-weight: 700; }
 .val-asm-line { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin: 2px 0 8px; }
 .val-asm-line b { font-weight: 600; color: var(--text-dim); }
 .val-bar { position: relative; height: 44px; margin: 14px 4px 6px; }
