@@ -74,17 +74,30 @@
       if (onDone) onDone();
     };
     const remove = () => { window.Store.setValuation(symbol, null); if (onDone) onDone(); };
+    // สมมติฐานต่อกรณี (%โต · P/E) เก็บใน v.asm[k]
+    const asm = (k, f) => (v.asm && v.asm[k] && v.asm[k][f] != null ? v.asm[k][f] : null);
+    const setAsm = (k, f, x) => { setV(s => ({ ...s, asm: { ...(s.asm || {}), [k]: { ...((s.asm || {})[k] || {}), [f]: x } } })); setOk(false); };
+    // เรียกเป็นฟังก์ชัน (ไม่ใช่ component) → input ไม่ถูกสร้างใหม่ตอนพิมพ์
+    const caseCol = (k, label, hint) => (
+      <div className="val-case">
+        <Field label={label} hint={hint}><NumInput value={v[k]} onChange={x => set(k, x)} placeholder="0.00" /></Field>
+        <div className="val-asm">
+          <Field label="%โต/ปี"><NumInput value={asm(k, 'g')} onChange={x => setAsm(k, 'g', x)} placeholder="%" /></Field>
+          <Field label="P/E"><NumInput value={asm(k, 'pe')} onChange={x => setAsm(k, 'pe', x)} placeholder="เท่า" /></Field>
+        </div>
+      </div>
+    );
     return (
       <div data-ozl-skip>
         <div className="val-grid">
-          <Field label="กรณีแย่" hint="Bear"><NumInput value={v.bear} onChange={x => set('bear', x)} placeholder="0.00" /></Field>
-          <Field label="กรณีกลาง" hint="Base"><NumInput value={v.base} onChange={x => set('base', x)} placeholder="0.00" /></Field>
-          <Field label="กรณีดี" hint="Bull"><NumInput value={v.bull} onChange={x => set('bull', x)} placeholder="0.00" /></Field>
+          {caseCol('bear', 'กรณีแย่', 'Bear')}
+          {caseCol('base', 'กรณีกลาง', 'Base')}
+          {caseCol('bull', 'กรณีดี', 'Bull')}
           <Field label="วันที่ประเมิน"><input className="input" type="date" value={v.date || ''} onChange={e => set('date', e.target.value)} /></Field>
         </div>
-        <Field label="โน้ต" hint="สมมติฐานที่ใช้ เช่น โตปีละ 15% · P/FCF 25">
+        <Field label="โน้ต" hint="สมมติฐานอื่นๆ / เหตุผล">
           <textarea className="input" rows={compact ? 2 : 3} value={v.note || ''} onChange={e => set('note', e.target.value)}
-            placeholder="เช่น Base: รายได้โต 15%/ปี 5 ปี · FCF margin 30% · P/FCF ปลายทาง 25 · ผลตอบแทนที่ต้องการ 10%" style={{ resize: 'vertical', width: '100%' }} />
+            placeholder="เช่น ใช้แท็บ Cash Flow · ผลตอบแทนที่ต้องการ 15% · กรณีแย่ = ดีมานด์ AI ชะลอ" style={{ resize: 'vertical', width: '100%' }} />
         </Field>
         {problem && <div style={{ fontSize: 12, color: 'var(--warn, #d8a229)', marginTop: 6 }}>⚠️ {problem} — เช็คตัวเลขอีกที</div>}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginTop: 12 }}>
@@ -117,6 +130,18 @@
     );
   }
 
+  // ---- สรุปสมมติฐาน 3 กรณี (ถ้ามี) ----
+  function AsmLine({ v }) {
+    const V = window.FBValue;
+    const parts = [['bear', 'แย่'], ['base', 'กลาง'], ['bull', 'ดี']].map(([k, l]) => [l, V.asmText(v, k)]).filter(p => p[1]);
+    if (!parts.length) return null;
+    return (
+      <div className="faint val-asm-line">
+        {parts.map(([l, t]) => <span key={l}><b>{l}</b> {t}</span>)}
+      </div>
+    );
+  }
+
   // ---- แท็บ "มูลค่า" ในหน้าต่างหุ้น (tickerchart) ----
   function ValuationPanel({ symbol }) {
     const settings = window.useSettings();
@@ -136,6 +161,7 @@
                 {z && <span className="faint" style={{ fontSize: 12 }}>{z.label}</span>}
               </div>
               <RangeBar v={v} price={price} />
+              <AsmLine v={v} />
             </div>
           )}
           <ValuationEditor symbol={symbol} compact />
@@ -213,6 +239,7 @@
         {edit === r.sym && (
           <div className="val-row-edit">
             {r.v && <RangeBar v={r.v} price={r.price} />}
+            {r.v && <AsmLine v={r.v} />}
             {r.v && r.v.note && <div className="faint" style={{ fontSize: 12, margin: '4px 0 10px', whiteSpace: 'pre-wrap' }}>{r.v.note}</div>}
             <ValuationEditor symbol={r.sym} onDone={() => setEdit(null)} compact />
           </div>
