@@ -818,6 +818,10 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.5; }
 .val-guide ul { padding-left: 20px; }
 .val-guide ul ul { margin: 2px 0 0; }
 .val-guide b { color: var(--text); font-weight: 600; }
+.val-terms { margin: 0 0 12px; font-size: 13px; line-height: 1.7; color: var(--text-dim); }
+.val-terms dt { font-weight: 700; color: var(--text); margin: 12px 0 4px; font-size: 12.5px; }
+.val-terms dt:first-child { margin-top: 0; }
+.val-terms dd { margin: 0 0 5px 0; padding-left: 12px; border-left: 2px solid var(--border-soft); }
 .val-asm-line { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin: 2px 0 8px; }
 .val-asm-line b { font-weight: 600; color: var(--text-dim); }
 .val-bar { position: relative; height: 44px; margin: 14px 4px 6px; }
