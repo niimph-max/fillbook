@@ -33,7 +33,7 @@
 - โดเมน `fillbookapp.com` ซื้อผ่าน **Netlify** (ราว มิ.ย. 2026) — ต่ออายุ + จัดการ DNS ที่ Netlify (Domains) · เว็บเสิร์ฟจาก GitHub Pages · ห้ามลบ DNS record ที่ชี้ไป GitHub Pages
 - แอปใช้ React 18 UMD + Babel standalone (JSX แปลงในเบราว์เซอร์) — แต่ละ `<script type="text/babel">` แยก scope → แชร์ของผ่าน `Object.assign(window, {...})`
 - Supabase: config ที่ `js/supabase-config.js` (มีแค่ URL + **anon key** ซึ่งเปิดเผยได้โดยออกแบบ ตัวกันจริงคือ RLS) · **ห้าม commit service key**
-- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v54`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
+- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v55`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
 
 ```
 index.html        หน้าแรก (ข่าว + ความรู้) — ไทยล้วน ไม่โหลด i18n
@@ -95,7 +95,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 ## 5.0.1 มูลค่าหุ้น (valuation.js + valuation.jsx)
 
 - เจ้าของคำนวณมูลค่าใน **Qualtrim** (สมัครสมาชิกอยู่) แล้วกรอกแค่ผล 3 กรณี: แย่ / กลาง / ดี (bear/base/bull ต่อหุ้น) + วันที่ประเมิน + โน้ตสมมติฐาน · **แอปไม่คำนวณ DCF เอง**
-- เก็บใน `settings.valuations[SYMBOL] = { bear, base, bull, date, note, asm }` (`asm` = สมมติฐานต่อกรณี `{bear:{g,pe},…}` %โต/ปี + P/E — เก็บไว้ดูเฉยๆ ไม่ใช้คำนวณ) (ซิงก์ผ่านแถว `__watchlist__` เหมือน settings อื่น) · `Store.getValuation / setValuation`
+- เก็บใน `settings.valuations[SYMBOL] = { bear, base, bull, date, note, asm }` (`asm` = สมมติฐานต่อกรณี `{bear:{g,pe},…}` %โต/ปี + P/E — เก็บไว้ดูเฉยๆ ไม่ใช้คำนวณ · `ret` = ผลตอบแทนที่ต้องการตอนประเมิน) · ผลตอบแทนที่ต้องการตัวเดียวทั้งกระดาน `settings.valuationReturn` (ค่าเริ่มต้น 15%, ช่องบนสุดของหน้า) — ถ้าตัวไหนคิดไว้ไม่ตรงค่าปัจจุบัน จะขึ้นสีเหลือง "ควรคำนวณใหม่" (ซิงก์ผ่านแถว `__watchlist__` เหมือน settings อื่น) · `Store.getValuation / setValuation`
 - `js/valuation.js` = ฟังก์ชันล้วน `window.FBValue` (zone ราคาเทียบมูลค่า, stale > 100 วัน, `checkRow`) · `js/valuation.jsx` = หน้า `#value` "มูลค่าหุ้น" (รายการหุ้นที่ประเมิน + Watchlist/ที่ถือ/ออปชั่นที่เปิด ที่ยังไม่ประเมิน) · แท็บ "มูลค่า" ในหน้าต่างหุ้น (tickerchart) · ป้ายใน Watchlist
 - เช็คก่อนเทรด: แถว "มูลค่าหุ้น (จาก Qualtrim)" เป็น sev `note` เสมอ (ไม่นับผ่าน/ไม่ผ่าน ไม่เปลี่ยนผลกฎ CREDIT) · Sell Put/Bull Put เทียบ strike ขาขายกับมูลค่า · Sell Call/Bear Call เทียบกับกรณีดี · ประเภทอื่นเทียบราคาหุ้น
 
@@ -137,6 +137,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 | #17 | หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (ค้นเว็บ) |
 | #18 | ค้นเว็บได้ 5 ครั้ง/คำถาม (ปรับได้ด้วย `FILLBOOK_AI_MAX_SEARCHES`) + สั่งให้ค้นอย่างคุ้ม
 | #19 | ปุ่มแชร์ Facebook · X · Threads · คัดลอกลิงก์ ในหน้าอ่าน Market Digest สาธารณะ |
+| #34 | ช่อง "ผลตอบแทนที่ต้องการ" (desired return) บนสุดของหน้ามูลค่าหุ้น ใช้ทั้งกระดาน |
 | #33 | หัวข้อ "อ่านตัวเลขใน Qualtrim Insights" + "เช็คหลังงบออก" ในกล่องความรู้หน้ามูลค่าหุ้น |
 | #32 | กล่องความรู้ FCF / FCF Yield / ข้อควรระวัง (พับได้) ท้ายหน้ามูลค่าหุ้น |
 | #31 | ช่อง %โต/ปี + P/E ใต้มูลค่าแต่ละกรณี (หน้ามูลค่าหุ้น) |

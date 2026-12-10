@@ -2,7 +2,8 @@
    valuation.js — มูลค่าที่เหมาะสมของหุ้น (กรอกเองจาก Qualtrim)
    ------------------------------------------------------------
    ฟังก์ชันล้วน ไม่แตะ DOM → ทดสอบด้วย node ได้
-   ข้อมูลอยู่ใน settings.valuations[SYMBOL] = { bear, base, bull, date, note, asm }
+   ข้อมูลอยู่ใน settings.valuations[SYMBOL] = { bear, base, bull, date, note, asm, ret }
+     ret = ผลตอบแทนที่ต้องการ (%/ปี) ที่ใช้ตอนประเมินตัวนี้ (คัดจาก settings.valuationReturn ตอนบันทึก)
      bear/base/bull = มูลค่าต่อหุ้น กรณีแย่ / กลาง / ดี · date = วันที่ประเมิน (YYYY-MM-DD)
      asm = สมมติฐานต่อกรณี (ไม่บังคับ) { bear: { g, pe }, base: {...}, bull: {...} }
        g = %โตต่อปี (ติดลบได้) · pe = ตัวคูณ P/E (หรือ P/FCF) ที่ใช้ — เก็บไว้ดู แอปไม่คำนวณจากค่านี้
@@ -17,6 +18,8 @@
 
   function g(v) { return v == null || v === '' || isNaN(+v) ? null : +v; }   // %โต ติดลบได้
   var CASES = ['bear', 'base', 'bull'];
+  var DEFAULT_RETURN = 15;   // ผลตอบแทนที่ต้องการ (%/ปี) ค่าเริ่มต้น
+  function desiredReturn(settings) { var r = n(settings && settings.valuationReturn); return r == null ? DEFAULT_RETURN : r; }
 
   // สมมติฐานต่อกรณี · คืน null ถ้าว่างทั้งหมด
   function cleanAsm(a) {
@@ -35,6 +38,7 @@
     var o = { bear: n(v.bear), base: n(v.base), bull: n(v.bull), date: v.date || null, note: v.note ? String(v.note) : '' };
     var a = cleanAsm(v.asm);
     if (a) o.asm = a;
+    if (n(v.ret) != null) o.ret = n(v.ret);
     return (o.bear == null && o.base == null && o.bull == null) ? null : o;
   }
 
@@ -129,7 +133,7 @@
   }
 
   window.FBValue = {
-    STALE_DAYS: STALE_DAYS, clean: clean, get: get, zone: zone, stale: stale, daysSince: daysSince,
+    STALE_DAYS: STALE_DAYS, DEFAULT_RETURN: DEFAULT_RETURN, desiredReturn: desiredReturn, clean: clean, get: get, zone: zone, stale: stale, daysSince: daysSince,
     orderProblem: orderProblem, rangeText: rangeText, asmText: asmText, fmt: fmt, checkRow: checkRow,
   };
 })();
