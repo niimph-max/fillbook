@@ -10,7 +10,7 @@
      always straight to network.
    Bump CACHE_VERSION on any change to force a clean refresh.
    ============================================================ */
-const CACHE_VERSION = 'fillbook-v59';
+const CACHE_VERSION = 'fillbook-v60';
 const CORE = [
   './',
   'app.html',
@@ -47,6 +47,8 @@ const CORE = [
   'js/checklist.js',
   'js/valuation.js',
   'js/valuation.jsx',
+  'js/stress.js',
+  'js/stress.jsx',
   'js/ai.jsx',
   'js/journal.jsx',
   'js/alerts.jsx',

@@ -206,7 +206,8 @@
 
   // ---- กฎกลางใหม่: ธีม ----
   // positions: [{ ticker, risk, date }] (เปิดอยู่) · recent: [{ ticker, date }] (เปิดวันนี้/เมื่อวาน)
-  function themeChecks(ticker, myRisk, nlv, positions, recent, S, fmtMoney) {
+  // cash (ไม่บังคับ) = เงินสดที่ถือ → แสดงประกอบ (NLV รวมเงินสดอยู่แล้ว จึงไม่เปลี่ยนผลผ่าน/ไม่ผ่าน)
+  function themeChecks(ticker, myRisk, nlv, positions, recent, S, fmtMoney, cash) {
     var out = [];
     var theme = themeOf(ticker, S.themeGroups);
     if (!ticker) return out;
@@ -218,7 +219,8 @@
     else {
       var p = (themeRisk + myRisk) / nlv * 100;
       out.push({ id: 'theme_conc', label: 'กระจุกตัวรายธีม ' + theme, sev: p <= S.themeConcWarnPct ? 'pass' : p <= S.themeConcCapPct ? 'warn' : 'fail',
-        detail: 'เปิดอยู่ ' + mates.length + ' รายการ (' + fmtMoney(themeRisk) + ') + ไม้นี้' + (unknown ? ' · ' + unknown + ' รายการคำนวณทุนเสี่ยงไม่ได้ (ไม่นับ)' : '') + ' · เพดาน ' + S.themeConcCapPct + '%',
+        detail: 'เปิดอยู่ ' + mates.length + ' รายการ (' + fmtMoney(themeRisk) + ') + ไม้นี้' + (unknown ? ' · ' + unknown + ' รายการคำนวณทุนเสี่ยงไม่ได้ (ไม่นับ)' : '') + ' · เพดาน ' + S.themeConcCapPct + '%'
+          + (cash > 0 ? ' · เงินสด ' + fmtMoney(cash) + ' = ' + (cash / nlv * 100).toFixed(0) + '% ของ NLV (NLV รวมเงินสดแล้ว)' : ''),
         value: p.toFixed(1) + '%' });
     }
     var again = recent.filter(function (r) { return themeOf(r.ticker, S.themeGroups) === theme; });

@@ -166,7 +166,7 @@
       const out = [];
       const push = (label, sev, detail, value) => out.push({ label, sev, detail, value });
       const pushAll = rows => rows.forEach(r => out.push(r));
-      const theme = () => pushAll(C.themeChecks(sym, risk, nlv, themePositions, recentOpens, CS, x => T.fmtMoney(x)));
+      const theme = () => pushAll(C.themeChecks(sym, risk, nlv, themePositions, recentOpens, CS, x => T.fmtMoney(x), cash));
       const macroRow = () => {
         if (!f.expiry) push('อีเวนต์มหภาค', 'info', 'เลือกวันหมดอายุเพื่อเช็ก FOMC / CPI', '—');
         else if (!macro.length) push('อีเวนต์มหภาค', 'pass', 'ไม่มี FOMC / CPI ก่อนหมดอายุ', 'เคลียร์');

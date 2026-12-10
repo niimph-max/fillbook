@@ -165,6 +165,7 @@
     { id: 'summary', label: 'สรุปผลเทรด', short: 'สรุป', th: 'ตามกลยุทธ์/ticker', icon: 'summary' },
     { id: 'journal', label: 'บันทึกบทเรียน', short: 'บทเรียน', th: 'รีวิวไม้ที่ปิด + นิสัยการเทรด', icon: 'book' },
     { id: 'watchlist', label: 'Watchlist', short: 'จับตา', th: 'จับตา + แจ้งเตือน', icon: 'eye', pro: true },
+    { id: 'stress', label: 'จำลองหุ้นลง', short: 'จำลอง', th: 'ถ้าหุ้นลงพร้อมกัน พอร์ตเสียเท่าไร', icon: 'flame' },
     { id: 'value', label: 'มูลค่าหุ้น', short: 'มูลค่า', th: 'มูลค่าเหมาะสม (จาก Qualtrim)', icon: 'finance' },
     { id: 'weekly', label: 'Weekly', short: 'สัปดาห์', th: 'วิเคราะห์รายสัปดาห์ + LEAP', icon: 'weekly', pro: true },
     { id: 'digest', label: 'Market Digest', short: 'Digest', th: 'สรุปเช้า + สรุปเย็น', icon: 'news' },
@@ -315,6 +316,7 @@
     else if (route === 'summary') Page = <window.SummaryPage />;
     else if (route === 'plan') Page = <window.PlanPage />;
     else if (route === 'value' && window.ValuationPage) Page = <window.ValuationPage />;
+    else if (route === 'stress' && window.StressPage) Page = <window.StressPage />;
     else if (route === 'journal') Page = <window.JournalPage />;
     else if (baseRoute === 'digest') Page = <window.DigestPage id={subRoute} />;
     else if (route === 'ai' && window.AIChatPage) Page = <window.AIChatPage />;
