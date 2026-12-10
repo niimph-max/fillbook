@@ -33,7 +33,7 @@
 - โดเมน `fillbookapp.com` ซื้อผ่าน **Netlify** (ราว มิ.ย. 2026) — ต่ออายุ + จัดการ DNS ที่ Netlify (Domains) · เว็บเสิร์ฟจาก GitHub Pages · ห้ามลบ DNS record ที่ชี้ไป GitHub Pages
 - แอปใช้ React 18 UMD + Babel standalone (JSX แปลงในเบราว์เซอร์) — แต่ละ `<script type="text/babel">` แยก scope → แชร์ของผ่าน `Object.assign(window, {...})`
 - Supabase: config ที่ `js/supabase-config.js` (มีแค่ URL + **anon key** ซึ่งเปิดเผยได้โดยออกแบบ ตัวกันจริงคือ RLS) · **ห้าม commit service key**
-- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v56`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
+- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v57`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
 
 ```
 index.html        หน้าแรก (ข่าว + ความรู้) — ไทยล้วน ไม่โหลด i18n
@@ -137,6 +137,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 | #17 | หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (ค้นเว็บ) |
 | #18 | ค้นเว็บได้ 5 ครั้ง/คำถาม (ปรับได้ด้วย `FILLBOOK_AI_MAX_SEARCHES`) + สั่งให้ค้นอย่างคุ้ม
 | #19 | ปุ่มแชร์ Facebook · X · Threads · คัดลอกลิงก์ ในหน้าอ่าน Market Digest สาธารณะ |
+| #36 | หัวข้อ "ตัวเลขขัดกัน + เมื่อไหร่ใช้แท็บ EPS แทน Cash Flow" ในกล่องความรู้หน้ามูลค่าหุ้น |
 | #35 | หัวข้อ "ทำไมบางหุ้น P/E สูง / โตแรงแต่ P/E ต่ำ" (PEG, value trap) ในกล่องความรู้หน้ามูลค่าหุ้น |
 | #34 | ช่อง "ผลตอบแทนที่ต้องการ" (desired return) บนสุดของหน้ามูลค่าหุ้น ใช้ทั้งกระดาน |
 | #33 | หัวข้อ "อ่านตัวเลขใน Qualtrim Insights" + "เช็คหลังงบออก" ในกล่องความรู้หน้ามูลค่าหุ้น |
