@@ -10,7 +10,7 @@
      always straight to network.
    Bump CACHE_VERSION on any change to force a clean refresh.
    ============================================================ */
-const CACHE_VERSION = 'fillbook-v60';
+const CACHE_VERSION = 'fillbook-v61';
 const CORE = [
   './',
   'app.html',
