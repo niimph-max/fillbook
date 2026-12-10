@@ -569,5 +569,5 @@
     );
   }
 
-  Object.assign(window, { ValuationPage, ValuationEditor, ValuationChip, ValuationPanel });
+  Object.assign(window, { ValuationPage, ValuationEditor, ValuationChip, ValuationPanel, useQuotePrices: usePrices });
 })();

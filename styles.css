@@ -825,6 +825,14 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.5; }
 .val-ret { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 14px; margin-bottom: 12px; }
 .val-ret-input { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-dim); white-space: nowrap; }
 .val-ret-input .input { width: 84px; text-align: right; font-weight: 700; }
+.stress-kpi-v { white-space: nowrap; }
+@media (max-width: 600px) { .stress-kpi-v { font-size: 16px !important; } }
+.stress-ctl { display: flex; gap: 18px; flex-wrap: wrap; }
+.stress-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.stress-row { padding: 11px 16px; border-top: 1px solid var(--border-soft); display: flex; gap: 6px 14px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.stress-row-main { display: flex; gap: 10px; align-items: baseline; min-width: 0; }
+.stress-leg { font-size: 12px; }
+.stress-row-nums { display: flex; gap: 6px 14px; flex-wrap: wrap; font-size: 12.5px; align-items: baseline; }
 .val-asm-line { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin: 2px 0 8px; }
 .val-asm-line b { font-weight: 600; color: var(--text-dim); }
 .val-bar { position: relative; height: 44px; margin: 14px 4px 6px; }

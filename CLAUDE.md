@@ -33,7 +33,7 @@
 - โดเมน `fillbookapp.com` ซื้อผ่าน **Netlify** (ราว มิ.ย. 2026) — ต่ออายุ + จัดการ DNS ที่ Netlify (Domains) · เว็บเสิร์ฟจาก GitHub Pages · ห้ามลบ DNS record ที่ชี้ไป GitHub Pages
 - แอปใช้ React 18 UMD + Babel standalone (JSX แปลงในเบราว์เซอร์) — แต่ละ `<script type="text/babel">` แยก scope → แชร์ของผ่าน `Object.assign(window, {...})`
 - Supabase: config ที่ `js/supabase-config.js` (มีแค่ URL + **anon key** ซึ่งเปิดเผยได้โดยออกแบบ ตัวกันจริงคือ RLS) · **ห้าม commit service key**
-- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v59`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
+- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v60`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
 
 ```
 index.html        หน้าแรก (ข่าว + ความรู้) — ไทยล้วน ไม่โหลด i18n
@@ -100,6 +100,13 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 - `js/valuation.js` = ฟังก์ชันล้วน `window.FBValue` (zone ราคาเทียบมูลค่า, stale > 100 วัน, `checkRow`) · `js/valuation.jsx` = หน้า `#value` "มูลค่าหุ้น" (รายการหุ้นที่ประเมิน + Watchlist/ที่ถือ/ออปชั่นที่เปิด ที่ยังไม่ประเมิน) · แท็บ "มูลค่า" ในหน้าต่างหุ้น (tickerchart) · ป้ายใน Watchlist
 - เช็คก่อนเทรด: แถว "มูลค่าหุ้น (จาก Qualtrim)" เป็น sev `note` เสมอ (ไม่นับผ่าน/ไม่ผ่าน ไม่เปลี่ยนผลกฎ CREDIT) · Sell Put/Bull Put เทียบ strike ขาขายกับมูลค่า · Sell Call/Bear Call เทียบกับกรณีดี · ประเภทอื่นเทียบราคาหุ้น
 
+## 5.0.2 จำลองหุ้นลง (stress.js + stress.jsx)
+
+- หน้า `#stress` "จำลองหุ้นลง" — **อ่านอย่างเดียว** ไม่แก้ข้อมูลเทรด · เลือก −10…−50% + ลงทั้งพอร์ต หรือเฉพาะธีม (`settings.checklist.themeGroups`)
+- `FBStress.scenario` คิด P/L ณ หมดอายุ (intrinsic) ของไม้ออปชั่นที่เปิด + หุ้นที่ถือ → "เสียเพิ่มจากวันนี้" เทียบ NLV ล่าสุด + เงินสด (`state.portfolio.cash`) · เป็นตัวเลข**ขั้นต่ำ** (ไม่รวม time value / IV พุ่ง) · strike = ขาขาย, longStrike = ขาซื้อ · Calendar/Diagonal คำนวณไม่ได้
+- เจ้าของ**ไม่รับ assign เน้นตัดขาดทุน** → หน้านี้เน้นขาดทุน ไม่ใช่เงินรับหุ้น · ราคาใช้ `window.useQuotePrices` (export จาก valuation.jsx)
+- แถว "กระจุกตัวรายธีม" ในเช็คก่อนเทรดแสดงเงินสด (% ของ NLV) ประกอบ — ไม่เปลี่ยนผลผ่าน/ไม่ผ่าน (NLV รวมเงินสดอยู่แล้ว)
+
 ## 5.1 AI (กลุ่ม fillbook — ใช้ร่วมกับแอปอื่นของเจ้าของได้)
 
 - แอปเรียก **Edge Function `fillbook-ai`** เท่านั้น (`supabase/functions/fillbook-ai/index.ts` — วางใน Supabase Dashboard เอง) · **ห้ามใส่ API key ในโค้ด**
@@ -138,6 +145,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 | #17 | หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (ค้นเว็บ) |
 | #18 | ค้นเว็บได้ 5 ครั้ง/คำถาม (ปรับได้ด้วย `FILLBOOK_AI_MAX_SEARCHES`) + สั่งให้ค้นอย่างคุ้ม
 | #19 | ปุ่มแชร์ Facebook · X · Threads · คัดลอกลิงก์ ในหน้าอ่าน Market Digest สาธารณะ |
+| #39 | หน้า "จำลองหุ้นลง" (stress test อ่านอย่างเดียว) + แถวกระจุกตัวรายธีมแสดงเงินสด |
 | #38 | กล่องความรู้: กฎ "TTM เป็นค่าเริ่มต้น / NTM เฉพาะเมื่อ TTM เพี้ยน" + เคสหุ้นการเงิน (MS) |
 | #37 | หัวข้อ "เลือก EPS / FCF ตั้งต้น (สรุปจากเคสจริง)" ในกล่องความรู้ (เพิ่มเคสได้เรื่อยๆ) |
 | #36 | หัวข้อ "ตัวเลขขัดกัน + เมื่อไหร่ใช้แท็บ EPS แทน Cash Flow" ในกล่องความรู้หน้ามูลค่าหุ้น |
