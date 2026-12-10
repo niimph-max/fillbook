@@ -2,8 +2,10 @@
    valuation.js — มูลค่าที่เหมาะสมของหุ้น (กรอกเองจาก Qualtrim)
    ------------------------------------------------------------
    ฟังก์ชันล้วน ไม่แตะ DOM → ทดสอบด้วย node ได้
-   ข้อมูลอยู่ใน settings.valuations[SYMBOL] = { bear, base, bull, date, note }
+   ข้อมูลอยู่ใน settings.valuations[SYMBOL] = { bear, base, bull, date, note, asm }
      bear/base/bull = มูลค่าต่อหุ้น กรณีแย่ / กลาง / ดี · date = วันที่ประเมิน (YYYY-MM-DD)
+     asm = สมมติฐานต่อกรณี (ไม่บังคับ) { bear: { g, pe }, base: {...}, bull: {...} }
+       g = %โตต่อปี (ติดลบได้) · pe = ตัวคูณ P/E (หรือ P/FCF) ที่ใช้ — เก็บไว้ดู แอปไม่คำนวณจากค่านี้
    ใช้โดย valuation.jsx (หน้า + ป้าย), plan.jsx (เช็คก่อนเทรด), watchlist.jsx
    Exports window.FBValue
    ============================================================ */
@@ -13,11 +15,37 @@
   function n(v) { return v == null || v === '' || isNaN(+v) || +v <= 0 ? null : +v; }
   function sym(s) { return String(s || '').toUpperCase().trim(); }
 
+  function g(v) { return v == null || v === '' || isNaN(+v) ? null : +v; }   // %โต ติดลบได้
+  var CASES = ['bear', 'base', 'bull'];
+
+  // สมมติฐานต่อกรณี · คืน null ถ้าว่างทั้งหมด
+  function cleanAsm(a) {
+    if (!a || typeof a !== 'object') return null;
+    var out = {}, any = false;
+    CASES.forEach(function (k) {
+      var c = a[k] || {}, o = { g: g(c.g), pe: n(c.pe) };
+      if (o.g != null || o.pe != null) { out[k] = o; any = true; }
+    });
+    return any ? out : null;
+  }
+
   // ทำความสะอาดข้อมูล 1 ตัว · คืน null ถ้าไม่มีมูลค่าสักช่อง
   function clean(v) {
     if (!v || typeof v !== 'object') return null;
     var o = { bear: n(v.bear), base: n(v.base), bull: n(v.bull), date: v.date || null, note: v.note ? String(v.note) : '' };
+    var a = cleanAsm(v.asm);
+    if (a) o.asm = a;
     return (o.bear == null && o.base == null && o.bull == null) ? null : o;
+  }
+
+  // ข้อความสมมติฐาน 1 กรณี เช่น "โต 15% · P/E 25" ('' ถ้าไม่มี)
+  function asmText(v, k) {
+    var c = v && v.asm && v.asm[k];
+    if (!c) return '';
+    var p = [];
+    if (c.g != null) p.push('โต ' + fmt(c.g) + '%');
+    if (c.pe != null) p.push('P/E ' + fmt(c.pe));
+    return p.join(' · ');
   }
   function get(settings, s) {
     var m = (settings && settings.valuations) || {};
@@ -102,6 +130,6 @@
 
   window.FBValue = {
     STALE_DAYS: STALE_DAYS, clean: clean, get: get, zone: zone, stale: stale, daysSince: daysSince,
-    orderProblem: orderProblem, rangeText: rangeText, fmt: fmt, checkRow: checkRow,
+    orderProblem: orderProblem, rangeText: rangeText, asmText: asmText, fmt: fmt, checkRow: checkRow,
   };
 })();
