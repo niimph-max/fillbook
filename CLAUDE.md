@@ -33,7 +33,7 @@
 - โดเมน `fillbookapp.com` ซื้อผ่าน **Netlify** (ราว มิ.ย. 2026) — ต่ออายุ + จัดการ DNS ที่ Netlify (Domains) · เว็บเสิร์ฟจาก GitHub Pages · ห้ามลบ DNS record ที่ชี้ไป GitHub Pages
 - แอปใช้ React 18 UMD + Babel standalone (JSX แปลงในเบราว์เซอร์) — แต่ละ `<script type="text/babel">` แยก scope → แชร์ของผ่าน `Object.assign(window, {...})`
 - Supabase: config ที่ `js/supabase-config.js` (มีแค่ URL + **anon key** ซึ่งเปิดเผยได้โดยออกแบบ ตัวกันจริงคือ RLS) · **ห้าม commit service key**
-- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v62`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
+- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v63`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
 
 ```
 index.html        หน้าแรก (ข่าว + ความรู้) — ไทยล้วน ไม่โหลด i18n
@@ -97,6 +97,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 - เจ้าของคำนวณมูลค่าใน **Qualtrim** (สมัครสมาชิกอยู่) แล้วกรอกแค่ผล 3 กรณี: แย่ / กลาง / ดี (bear/base/bull ต่อหุ้น) + วันที่ประเมิน + โน้ตสมมติฐาน · **แอปไม่คำนวณ DCF เอง**
 - เก็บใน `settings.valuations[SYMBOL] = { bear, base, bull, date, note, asm }` (`asm` = สมมติฐานต่อกรณี `{bear:{g,pe},…}` %โต/ปี + P/E — เก็บไว้ดูเฉยๆ ไม่ใช้คำนวณ · `ret` = ผลตอบแทนที่ต้องการตอนประเมิน) · ผลตอบแทนที่ต้องการตัวเดียวทั้งกระดาน `settings.valuationReturn` (ค่าเริ่มต้น 15%, ช่องบนสุดของหน้า) — ถ้าตัวไหนคิดไว้ไม่ตรงค่าปัจจุบัน จะขึ้นสีเหลือง "ควรคำนวณใหม่" (ซิงก์ผ่านแถว `__watchlist__` เหมือน settings อื่น) · `Store.getValuation / setValuation`
 - กล่องความรู้ท้ายหน้า (`ValuationGuide` ใน valuation.jsx) — เจ้าของเพิ่มเคสจริงไปเรื่อยๆ: หัวข้อ "เลือก EPS / FCF ตั้งต้น (สรุปจากเคสจริง)" ใส่เคสใหม่เป็น `<dt>`/`<dd>` พร้อมชื่อหุ้น + เดือนปี
+- กล่อง `ElliottGuide` (valuation.jsx, export window) "🌊 วิธีอ่าน Elliott Wave" (ขึ้น 5 ลง 3 · นิสัยคลื่น + Fibonacci · กฎเหล็ก 3 ข้อ · ขั้นตอน · เคส CLS ธ.ค. 2026 · ใช้กับออปชั่น) — แสดงใต้ ValuationGuide + ในหน้าถาม AI ตอนแชทว่าง
 - `js/valuation.js` = ฟังก์ชันล้วน `window.FBValue` (zone ราคาเทียบมูลค่า, stale > 100 วัน, `checkRow`) · `js/valuation.jsx` = หน้า `#value` "มูลค่าหุ้น" (รายการหุ้นที่ประเมิน + Watchlist/ที่ถือ/ออปชั่นที่เปิด ที่ยังไม่ประเมิน) · แท็บ "มูลค่า" ในหน้าต่างหุ้น (tickerchart) · ป้ายใน Watchlist
 - เช็คก่อนเทรด: แถว "มูลค่าหุ้น (จาก Qualtrim)" เป็น sev `note` เสมอ (ไม่นับผ่าน/ไม่ผ่าน ไม่เปลี่ยนผลกฎ CREDIT) · Sell Put/Bull Put เทียบ strike ขาขายกับมูลค่า · Sell Call/Bear Call เทียบกับกรณีดี · ประเภทอื่นเทียบราคาหุ้น
 
@@ -145,6 +146,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 | #17 | หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (ค้นเว็บ) |
 | #18 | ค้นเว็บได้ 5 ครั้ง/คำถาม (ปรับได้ด้วย `FILLBOOK_AI_MAX_SEARCHES`) + สั่งให้ค้นอย่างคุ้ม
 | #19 | ปุ่มแชร์ Facebook · X · Threads · คัดลอกลิงก์ ในหน้าอ่าน Market Digest สาธารณะ |
+| #43 | กล่องความรู้ "วิธีอ่าน Elliott Wave" (หน้ามูลค่าหุ้น + หน้าถาม AI) |
 | #42 | แนบภาพกราฟในหน้า "ถาม AI" → AI นับคลื่น Elliott + เป้า Fibonacci + เทียบมูลค่าหุ้น (ต้องวางโค้ด `fillbook-ai` ใหม่) |
 | #40–#41 | ปิดสรุปเย็น 19:00 ชั่วคราว + ซ่อนการ์ดบน Dashboard |
 | #39 | หน้า "จำลองหุ้นลง" (stress test อ่านอย่างเดียว) + แถวกระจุกตัวรายธีมแสดงเงินสด |

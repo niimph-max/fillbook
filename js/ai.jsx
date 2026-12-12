@@ -253,6 +253,7 @@
               <div className="faint" style={{ fontSize: 13, marginTop: 4 }}>คำถามข่าว/ราคาล่าสุด AI จะค้นเว็บให้ พร้อมลิงก์แหล่งข่าว</div>
               <div className="aichat-sugs">{SUGGEST.map(s => <button key={s} className="jchip" onClick={() => send(s)}>{s}</button>)}</div>
               <div className="faint" style={{ fontSize: 12.5, marginTop: 16 }}>📈 แนบภาพกราฟจาก TradingView (ปุ่มรูปภาพข้างช่องพิมพ์ หรือวางภาพด้วย Ctrl+V) ให้ AI นับคลื่น Elliott + หาเป้าราคาได้</div>
+              {window.ElliottGuide && <div style={{ textAlign: 'left', marginTop: 18 }}><window.ElliottGuide style={{ marginTop: 0 }} /></div>}
             </div>
           )}
           {msgs.map((m, i) => m.role === 'user' ? (
