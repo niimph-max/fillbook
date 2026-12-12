@@ -8,6 +8,8 @@
    • รีวิวที่เคยทำ ดึงจากตาราง fillbook_ai_usage (RLS เฉพาะเจ้าของ) ไม่เก็บลง localStorage
    • AIChatPage: หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (AI ค้นเว็บเองเมื่อจำเป็น)
      ประวัติแชทอยู่ในหน่วยความจำเท่านั้น (ปิดแอป = หาย) ส่งย้อนหลังสูงสุด 12 ข้อความ
+     แนบภาพกราฟได้ (ปุ่มรูปภาพ / วางภาพ Ctrl+V) → ย่อเป็น JPEG ในเครื่องก่อนส่ง · รวมไม่เกิน 2 ภาพต่อแชท
+     มีภาพ = ส่งมูลค่าหุ้นที่ประเมินไว้ (settings.valuations) ไปด้วย ให้ AI นับคลื่น Elliott + เทียบมูลค่า
    • BriefCard: การ์ด "เตรียมเทรดคืนนี้" บน Dashboard (ตาราง fillbook_briefs · ฉบับใหม่ 19:00 น. จ.–ศ.)
    Exports window.AIReview, window.AIChatPage, window.BriefCard, window.FBAI
    ============================================================ */
@@ -18,7 +20,7 @@
   const UNAVAILABLE = 'ฟีเจอร์ AI ใช้ไม่ได้ชั่วคราว';
   const TIMEOUT_MS = 90000;   // เกินนี้ = ถือว่าใช้ไม่ได้ ไม่ปล่อยให้ค้าง (แชทที่ค้นเว็บได้ใช้ 130 วิ)
   // ข้อความจากเซิร์ฟเวอร์ที่ให้แสดงตรงๆ (ที่เหลือ = ใช้ไม่ได้ชั่วคราว)
-  const SHOW_AS_IS = [401, 403, 429];
+  const SHOW_AS_IS = [400, 401, 403, 429];
 
   async function call(kind, ref, payload, timeoutMs) {
     if (!window.sbClient) throw new Error('ต้องเข้าสู่ระบบก่อน');
@@ -154,6 +156,38 @@
     'ข่าวล่าสุดของ NVDA มีอะไรบ้าง',
     'ตลาดหุ้นอเมริกาเมื่อวานเป็นยังไง',
   ];
+  const CHART_Q = 'ช่วยอ่านกราฟนี้ + นับคลื่น Elliott ให้หน่อย';
+  const MAX_IMAGES = 2;
+  // ย่อภาพให้ด้านยาวไม่เกิน 1568px แล้วแปลงเป็น JPEG (ส่งเร็ว ประหยัด token) → data URL
+  function shrinkImage(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\//.test(file.type)) return reject(new Error('ไฟล์นี้ไม่ใช่รูปภาพ'));
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, 1568 / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('เปิดรูปนี้ไม่ได้')); };
+      img.src = url;
+    });
+  }
+  // มูลค่าหุ้นที่ประเมินไว้ (ย่อเหลือตัวเลขหลัก) ให้ AI เทียบกับกราฟ
+  function valuationContext(settings) {
+    const out = {};
+    const vals = (settings && settings.valuations) || {};
+    Object.keys(vals).slice(0, 60).forEach(sym => {
+      const v = vals[sym] || {};
+      out[sym] = { bear: v.bear, base: v.base, bull: v.bull, date: v.date };
+    });
+    return out;
+  }
   const domainOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
 
   function AIChatPage() {
@@ -161,21 +195,45 @@
     const setMsgs = v => { chatStore = typeof v === 'function' ? v(chatStore) : v; setMsgsRaw(chatStore); };
     const [input, setInput] = useState('');
     const [busy, setBusy] = useState(false);
+    const [img, setImg] = useState(null);       // data URL ของภาพที่จะแนบกับคำถามถัดไป
+    const [imgErr, setImgErr] = useState('');
+    const fileRef = React.useRef(null);
+    const settings = window.useSettings ? window.useSettings() : null;
     const endRef = React.useRef(null);
     useEffect(() => { if (endRef.current) endRef.current.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, [msgs.length, busy]);
 
+    // ตัดคำถามที่ล้มเหลว (user + error ที่ตามมา) ออกจากประวัติ ให้สลับ user/assistant ถูกเสมอ
+    const okMsgs = () => msgs.filter((m, i) => !m.error && !(m.role === 'user' && msgs[i + 1] && msgs[i + 1].error));
+    const imagesUsed = okMsgs().filter(m => m.image).length;
+    const pickImage = async (file) => {
+      setImgErr('');
+      if (imagesUsed >= MAX_IMAGES) { setImgErr('แชทนี้แนบภาพครบ ' + MAX_IMAGES + ' ภาพแล้ว กด "ใหม่" เพื่อเริ่มแชทใหม่'); return; }
+      try { setImg(await shrinkImage(file)); } catch (e) { setImgErr(e.message || 'เปิดรูปนี้ไม่ได้'); }
+    };
+    const onPaste = e => {
+      const items = (e.clipboardData && e.clipboardData.items) || [];
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].kind === 'file' && /^image\//.test(items[i].type)) { e.preventDefault(); pickImage(items[i].getAsFile()); return; }
+      }
+    };
+
     const send = async (text) => {
-      const q = String(text || '').trim();
+      const q = String(text || '').trim() || (img ? CHART_Q : '');
       if (!q || busy) return;
-      // ตัดคำถามที่ล้มเหลว (user + error ที่ตามมา) ออกจากประวัติ ให้สลับ user/assistant ถูกเสมอ
-      const ok = msgs.filter((m, i) => !m.error && !(m.role === 'user' && msgs[i + 1] && msgs[i + 1].error));
-      const next = [...ok, { role: 'user', content: q.slice(0, 2000) }];
-      setMsgs(next); setInput(''); setBusy(true);
-      // ส่งย้อนหลังไม่เกิน 12 ข้อความ (เริ่มที่ user เสมอ)
-      let hist = next.map(m => ({ role: m.role, content: m.content })).slice(-12);
+      const ok = okMsgs();
+      const next = [...ok, { role: 'user', content: q.slice(0, 2000), image: img || undefined }];
+      setMsgs(next); setInput(''); setImg(null); setImgErr(''); setBusy(true);
+      // ส่งย้อนหลังไม่เกิน 12 ข้อความ (เริ่มที่ user เสมอ) · ภาพส่งเป็น base64 แยกจากข้อความ
+      let hist = next.map(m => {
+        const h = { role: m.role, content: m.content };
+        if (m.image) h.image = { media_type: 'image/jpeg', data: m.image.slice(m.image.indexOf(',') + 1) };
+        return h;
+      }).slice(-12);
       if (hist[0].role !== 'user') hist = hist.slice(1);
+      const payload = { messages: hist };
+      if (hist.some(h => h.image)) payload.context = { valuations: valuationContext(settings) };
       try {
-        const r = await call('ask', null, { messages: hist }, 130000);
+        const r = await call('ask', null, payload, 150000);
         setMsgs(cur => [...cur, { role: 'assistant', content: r.text, sources: r.sources || [], cost: r.cost_usd, searches: r.searches }]);
       } catch (e) {
         setMsgs(cur => [...cur, { role: 'assistant', error: true, content: (e && e.message) || UNAVAILABLE }]);
@@ -194,10 +252,14 @@
               <div style={{ fontSize: 17, fontWeight: 700, marginTop: 12 }}>ถามเรื่องออปชั่น หรือข่าวหุ้นได้เลย</div>
               <div className="faint" style={{ fontSize: 13, marginTop: 4 }}>คำถามข่าว/ราคาล่าสุด AI จะค้นเว็บให้ พร้อมลิงก์แหล่งข่าว</div>
               <div className="aichat-sugs">{SUGGEST.map(s => <button key={s} className="jchip" onClick={() => send(s)}>{s}</button>)}</div>
+              <div className="faint" style={{ fontSize: 12.5, marginTop: 16 }}>📈 แนบภาพกราฟจาก TradingView (ปุ่มรูปภาพข้างช่องพิมพ์ หรือวางภาพด้วย Ctrl+V) ให้ AI นับคลื่น Elliott + หาเป้าราคาได้</div>
             </div>
           )}
           {msgs.map((m, i) => m.role === 'user' ? (
-            <div key={i} className="aichat-q">{m.content}</div>
+            <div key={i} className="aichat-q">
+              {m.image && <img className="aichat-img" src={m.image} alt="กราฟที่แนบ" />}
+              {m.content}
+            </div>
           ) : m.error ? (
             <div key={i} className="aichat-a ai-err">{m.content}</div>
           ) : (
@@ -216,15 +278,26 @@
               </div>
             </div>
           ))}
-          {busy && <div className="aichat-a faint" style={{ fontSize: 13 }}>กำลังคิด… (ถ้าต้องค้นข่าวอาจใช้ถึง 1 นาที)</div>}
+          {busy && <div className="aichat-a faint" style={{ fontSize: 13 }}>กำลังคิด… (ถ้าต้องค้นข่าวหรืออ่านกราฟอาจใช้ถึง 1–2 นาที)</div>}
           <div ref={endRef} />
         </div>
         <div className="aichat-foot" data-ozl-skip="1">
+        {img && (
+          <div className="aichat-attach">
+            <img src={img} alt="ภาพที่จะแนบ" />
+            <span className="faint">แนบกราฟแล้ว · ถ้าไม่พิมพ์อะไร จะถามว่า "{CHART_Q}"</span>
+            <button className="btn btn-sm btn-ghost" onClick={() => setImg(null)} title="เอาภาพออก" aria-label="เอาภาพออก"><Icon name="close" size={14} /></button>
+          </div>
+        )}
+        {imgErr && <div className="ai-err" style={{ marginBottom: 8 }}>{imgErr}</div>}
         <div className="aichat-bar">
-          <textarea className="input" rows="1" value={input} placeholder="พิมพ์คำถาม…"
-            onChange={e => setInput(e.target.value)} onKeyDown={onKey} disabled={busy} />
-          <button className="btn btn-primary" disabled={busy || !input.trim()} onClick={() => send(input)}>ส่ง</button>
-          {!!msgs.length && <button className="btn" disabled={busy} onClick={() => setMsgs([])} title="ล้างแชท">ใหม่</button>}
+          <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
+            onChange={e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) pickImage(f); }} />
+          <button className="btn aichat-imgbtn" disabled={busy} onClick={() => fileRef.current && fileRef.current.click()} title="แนบภาพกราฟ" aria-label="แนบภาพกราฟ"><Icon name="image" size={18} /></button>
+          <textarea className="input" rows="1" value={input} placeholder={img ? 'พิมพ์เพิ่ม หรือกดส่งเลย' : 'พิมพ์คำถาม…'}
+            onChange={e => setInput(e.target.value)} onKeyDown={onKey} onPaste={onPaste} disabled={busy} />
+          <button className="btn btn-primary" disabled={busy || (!input.trim() && !img)} onClick={() => send(input)}>ส่ง</button>
+          {!!msgs.length && <button className="btn" disabled={busy} onClick={() => { setMsgs([]); setImgErr(''); }} title="ล้างแชท">ใหม่</button>}
         </div>
         <div className="faint aichat-note">ข้อมูลเพื่อการศึกษา ไม่ใช่คำแนะนำการลงทุน · AI อาจผิดพลาดได้ ตรวจสอบจากแหล่งข้อมูลก่อนตัดสินใจ</div>
         </div>

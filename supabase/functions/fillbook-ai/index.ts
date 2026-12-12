@@ -19,6 +19,8 @@
 //     ทำงานเบื้องหลัง (EdgeRuntime.waitUntil) แล้วตอบ 202 ทันที
 //   - review: payload = ข้อมูลไม้ + กฎ → รีวิวเทียบกฎ
 //   - ask:    payload.messages = ประวัติแชท → ถาม-ตอบออปชั่น + ข่าวหุ้น (ค้นเว็บเองเมื่อจำเป็น, สูงสุด FILLBOOK_AI_MAX_SEARCHES ครั้ง)
+//             ข้อความของ user แนบภาพกราฟได้ (m.image = { media_type, data base64 } รวมไม่เกิน 2 ภาพ)
+//             payload.context.valuations = มูลค่าหุ้นที่เจ้าของประเมินไว้ (ส่งมาเมื่อมีภาพ ใช้เทียบราคา)
 // ============================================================
 import Anthropic from "npm:@anthropic-ai/sdk@0.133.0";
 import { createClient } from "npm:@supabase/supabase-js@2.117.3";
@@ -91,7 +93,25 @@ const ASK_SYSTEM = `คุณคือผู้ช่วย AI ในแอป F
 - ค้นให้คุ้ม: วางแผนก่อนว่าต้องรู้อะไรบ้าง รวมหลายเรื่องไว้ในคำค้นเดียว เลือกหน้าที่มีข้อมูลครบในหน้าเดียว (เช่น หน้า quote/options ของ Yahoo Finance, Nasdaq, MarketWatch) ไม่ค้นซ้ำเรื่องเดิม
 - ถ้าไม่แน่ใจหรือหาข้อมูลไม่เจอ ให้บอกตรงๆ ว่าขาดข้อมูลอะไร และแนะนำว่าเช็คเองได้ที่ไหน ห้ามแต่งตัวเลข
 - ห้ามพูดถึงข้อจำกัดภายในของระบบ (เช่น โควตาการค้น จำนวนครั้งที่ค้นได้)
-- อธิบายและวิเคราะห์ได้ แต่ห้ามสั่งให้ซื้อ/ขายตัวไหน และห้ามรับประกันผลตอบแทน`;
+- อธิบายและวิเคราะห์ได้ แต่ห้ามสั่งให้ซื้อ/ขายตัวไหน และห้ามรับประกันผลตอบแทน
+
+ภาพกราฟที่แนบมา (มักเป็น TradingView)
+- อ่านชื่อหุ้น timeframe ราคา เส้นเฉลี่ย และ indicator จากภาพ ตัวเลขที่อ่านจากภาพเป็นค่าประมาณ ให้บอกแบบนั้น
+- การอ่านกราฟไม่ต้องค้นเว็บ (ค้นเฉพาะเมื่อถามข่าว/งบเพิ่ม)
+- เจ้าของเทรดออปชั่นเป็นหลัก ไม่รับ assign เน้นตัดขาดทุน → เน้นจุดที่ใช้ตั้งราคาตัดขาดทุน/strike
+- ถ้าขอนับคลื่น Elliott (หรือขออ่านกราฟเฉยๆ ให้นับคลื่นด้วย) ใช้รูปแบบนี้:
+## นับคลื่น Elliott (TF ที่เห็นในภาพ)
+แบบหลัก: ตอนนี้น่าจะอยู่คลื่นไหน (1–5 หรือ A–B–C) พร้อมจุดยอด/จุดต่ำที่ใช้นับ (ราคา + ช่วงเวลา) อธิบายแบบคนเพิ่งหัด
+แบบสำรอง: อีก 1 แบบที่เป็นไปได้ และสัญญาณที่จะบอกว่าแบบไหนถูก
+## เป้าราคา (Fibonacci)
+ตาราง | ระดับ | ราคา | ที่มา | เช่น คลื่น 2 ย่อ 50–61.8% · คลื่น 3 = 161.8% ของคลื่น 1 · คลื่น C = 100% / 161.8% ของคลื่น A
+## ราคาที่ถ้าหลุด = นับผิด
+ราคา + กฎ Elliott ข้อที่ละเมิด (คลื่น 2 ห้ามต่ำกว่าจุดเริ่มคลื่น 1 · คลื่น 3 ห้ามสั้นที่สุด · คลื่น 4 ห้ามซ้อนเขตคลื่น 1)
+## เทียบมูลค่าหุ้น
+ถ้ามีข้อมูลมูลค่าที่เจ้าของประเมินไว้ของหุ้นนี้ เทียบกับโซนราคาข้างบน · ไม่มีข้อมูลให้ข้ามหัวข้อนี้
+## ใช้กับออปชั่นยังไง
+2–3 ข้อ (โซน strike ที่มีทั้งแนวรับและเป้าคลื่นซ้อนกัน, จุดตัดขาดทุน, ระวังงบ) — ไม่สั่งซื้อ/ขาย
+ปิดท้ายด้วย 1 บรรทัด: Elliott Wave เป็นการตีความ นับได้หลายแบบ ใช้ประกอบกับเครื่องมืออื่น`;
 
 // ---- สรุป "เตรียมเทรดคืนนี้" ----------------------------------------------------
 const BRIEF_SYSTEM = `คุณคือผู้ช่วยเตรียมเทรดของเจ้าของสมุดบันทึกการเทรด Fillbook (เทรดออปชั่นหุ้นอเมริกา อยู่ประเทศไทย)
@@ -319,18 +339,32 @@ Deno.serve(async (req) => {
     const raw = (body.payload as { messages?: unknown })?.messages;
     if (!Array.isArray(raw) || !raw.length || raw.length > 12) return json(400, { error: "ประวัติแชทไม่ถูกต้อง" });
     const hist: Msg[] = [];
+    let images = 0;
     for (let k = 0; k < raw.length; k++) {
-      const m = raw[k] as { role?: string; content?: unknown };
+      const m = raw[k] as { role?: string; content?: unknown; image?: { media_type?: unknown; data?: unknown } };
       const role = k % 2 === 0 ? "user" : "assistant";
       if (m?.role !== role || typeof m.content !== "string" || !m.content.trim() || m.content.length > 6000)
         return json(400, { error: "ประวัติแชทไม่ถูกต้อง" });
-      hist.push({ role, content: m.content });
+      if (m.image && role === "user") {
+        // ภาพกราฟ: แอปย่อเป็น JPEG ก่อนส่ง · รับแค่ jpeg/png/webp · ไม่เกิน ~2MB · รวมไม่เกิน 2 ภาพ
+        const mt = String(m.image.media_type || ""), data = m.image.data;
+        if (!["image/jpeg", "image/png", "image/webp"].includes(mt) || typeof data !== "string" || !data || data.length > 2_800_000 || !/^[A-Za-z0-9+/=]+$/.test(data))
+          return json(400, { error: "ภาพไม่ถูกต้อง หรือใหญ่เกินไป" });
+        if (++images > 2) return json(400, { error: "แนบภาพได้ไม่เกิน 2 ภาพต่อบทสนทนา กด \"ใหม่\" เพื่อเริ่มแชทใหม่" });
+        hist.push({ role, content: [{ type: "image", source: { type: "base64", media_type: mt, data } }, { type: "text", text: m.content }] });
+      } else hist.push({ role, content: m.content });
     }
     if (hist[hist.length - 1].role !== "user") return json(400, { error: "ประวัติแชทไม่ถูกต้อง" });
     system = ASK_SYSTEM + "\n\nวันนี้: " + new Date().toISOString().slice(0, 10) + " (เวลา UTC)";
+    // มูลค่าหุ้นที่เจ้าของประเมินไว้ (จากหน้า "มูลค่าหุ้น") — แอปส่งมาเมื่อมีภาพกราฟ
+    const vals = (body.payload as { context?: { valuations?: unknown } })?.context?.valuations;
+    if (images && vals && typeof vals === "object") {
+      const v = JSON.stringify(vals);
+      if (v.length <= 6000) system += "\n\nมูลค่าหุ้นที่เจ้าของประเมินไว้ (ต่อหุ้น, bear=กรณีแย่ base=กลาง bull=ดี, date=วันที่ประเมิน):\n" + v;
+    }
     messages = hist;
     tools = [searchTool(modelFor("ask"), maxSearches)];
-    ref = ref || String(hist[hist.length - 1].content).slice(0, 80);
+    ref = ref || ((images ? "[ภาพ] " : "") + String((raw[raw.length - 1] as { content: string }).content)).slice(0, 80);
   } else {
     return json(400, { error: "ไม่รู้จักคำสั่งนี้" });
   }
