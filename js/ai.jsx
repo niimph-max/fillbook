@@ -9,7 +9,7 @@
    • AIChatPage: หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (AI ค้นเว็บเองเมื่อจำเป็น)
      ประวัติแชทอยู่ในหน่วยความจำเท่านั้น (ปิดแอป = หาย) ส่งย้อนหลังสูงสุด 12 ข้อความ
      แนบภาพกราฟได้ (ปุ่มรูปภาพ / วางภาพ Ctrl+V) → ย่อเป็น JPEG ในเครื่องก่อนส่ง · รวมไม่เกิน 2 ภาพต่อแชท
-     มีภาพ = ส่งมูลค่าหุ้นที่ประเมินไว้ (settings.valuations) ไปด้วย ให้ AI นับคลื่น Elliott + เทียบมูลค่า
+     ทุกคำถามส่งมูลค่าหุ้นที่ประเมินไว้ (settings.valuations) + พอร์ตที่ถืออยู่ทุกพอร์ต (portfolioContext) ไปด้วย
    • BriefCard: การ์ด "เตรียมเทรดคืนนี้" บน Dashboard (ตาราง fillbook_briefs · ฉบับใหม่ 19:00 น. จ.–ศ.)
    Exports window.AIReview, window.AIChatPage, window.BriefCard, window.FBAI
    ============================================================ */
@@ -188,6 +188,27 @@
     });
     return out;
   }
+  // พอร์ตที่ถืออยู่ทุกพอร์ต (ไม้ออปชั่นที่เปิด + หุ้นที่ถือ + NLV/เงินสดล่าสุด) ให้ AI ใช้ประกอบคำตอบ · อ่านอย่างเดียว
+  function portfolioContext() {
+    const S = window.Store, T = window.TL;
+    if (!S || !S.exportAll) return [];
+    let dump; try { dump = S.exportAll(); } catch (e) { return []; }
+    const names = {}; (dump.portfolios || []).forEach(p => { names[p.id] = p.name; });
+    const num = x => (x == null || x === '' || isNaN(+x)) ? undefined : Math.round(+x * 100) / 100;
+    return Object.keys(dump.data || {}).map(pid => {
+      const d = dump.data[pid] || {};
+      const options = (d.trades || []).filter(t => t && (t.assetType || 'option') === 'option' && t.status === 'Opened').slice(0, 80).map(t => ({
+        ticker: t.ticker, strategy: t.strategy, strike: num(t.strike), longStrike: num(t.longStrike), expiry: t.expiry || undefined,
+        farExpiry: t.farExpiry || undefined, contracts: t.contracts, entry: num(t.entryPrice), opened: t.date,
+      }));
+      let stocks = [];
+      try { stocks = T.positionsSummary(d.positions || []).held.slice(0, 60).map(r => ({ ticker: r.ticker, shares: num(r.shares), avgCost: num(r.avg) })); } catch (e) {}
+      const daily = (d.daily || []).filter(x => x && x.date && x.nlv != null).sort((a, b) => a.date.localeCompare(b.date));
+      const last = daily[daily.length - 1];
+      return { portfolio: names[pid] || pid, nlv: last ? num(last.nlv) : undefined, nlvDate: last ? last.date : undefined,
+        cash: num(d.portfolio && d.portfolio.cash), options, stocks };
+    }).filter(p => p.options.length || p.stocks.length);
+  }
   const domainOf = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return u; } };
 
   function AIChatPage() {
@@ -231,7 +252,7 @@
       }).slice(-12);
       if (hist[0].role !== 'user') hist = hist.slice(1);
       const payload = { messages: hist };
-      if (hist.some(h => h.image)) payload.context = { valuations: valuationContext(settings) };
+      payload.context = { valuations: valuationContext(settings), portfolio: portfolioContext() };
       try {
         const r = await call('ask', null, payload, 150000);
         setMsgs(cur => [...cur, { role: 'assistant', content: r.text, sources: r.sources || [], cost: r.cost_usd, searches: r.searches }]);
