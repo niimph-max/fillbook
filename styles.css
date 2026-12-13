@@ -880,3 +880,11 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.5; }
 .ibkr-map { margin-bottom: 12px; }
 .ibkr-map-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .ibkr-map-row select { flex: 1; min-width: 140px; max-width: 260px; }
+/* ---- ถาม AI: แชทก่อนหน้า (fillbook_ai_chats) ---- */
+.aichat-hist{text-align:left;margin:20px auto 0;max-width:560px;border:1px solid var(--line, rgba(255,255,255,.08));border-radius:12px;padding:8px}
+.aichat-hist-h{font-size:12.5px;font-weight:600;color:var(--text-faint);padding:4px 6px 6px}
+.aichat-hist-row{display:flex;align-items:center;gap:4px}
+.aichat-hist-open{flex:1;min-width:0;display:flex;align-items:baseline;gap:8px;background:none;border:0;color:inherit;text-align:left;padding:7px 6px;border-radius:8px;cursor:pointer;font:inherit}
+.aichat-hist-open:hover{background:var(--accent-soft)}
+.aichat-hist-t{flex:1;min-width:0;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.aichat-hist-d{font-size:11.5px;white-space:nowrap}
