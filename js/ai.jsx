@@ -153,6 +153,8 @@
   let chatId = null;          // id แถวใน fillbook_ai_chats ของแชทที่เปิดอยู่
   let chatResumed = false;    // เปิดแชทล่าสุดให้อัตโนมัติแล้วหรือยัง (ครั้งแรกที่เข้าหน้าต่อการโหลดแอป)
   const CHAT_KEEP = 30;
+  const CHAT_EXPIRE_DAYS = 60;  // แชทที่ไม่ได้คุยต่อเกิน 60 วัน ลบทิ้งอัตโนมัติ (ประหยัดพื้นที่ Supabase)
+  let chatPurged = false;       // ลบแชทเก่าแล้วหรือยัง (ครั้งเดียวต่อการโหลดแอป)
   const newId = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
     : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
   const chatsTbl = () => window.sbClient ? window.sbClient.from('fillbook_ai_chats') : null;
@@ -172,6 +174,13 @@
     const { data, error } = await t.select('id,title,updated_at').order('updated_at', { ascending: false }).limit(CHAT_KEEP);
     if (error) throw error;
     return data || [];
+  }
+  async function purgeOldChats() {
+    if (chatPurged) return; chatPurged = true;
+    const t = chatsTbl(); if (!t) return;
+    const cutoff = new Date(Date.now() - CHAT_EXPIRE_DAYS * 86400000).toISOString();
+    const { error } = await t.delete().lt('updated_at', cutoff);
+    if (error) console.warn('[ai] purge old chats', error);
   }
   async function loadChat(id) {
     const t = chatsTbl(); if (!t) return null;
@@ -256,12 +265,15 @@
     const [saveErr, setSaveErr] = useState('');
     const refreshChats = () => listChats().then(setChats, e => { setChats([]); if (/relation|does not exist|schema cache/i.test((e && e.message) || '')) setSaveErr('ยังไม่ได้สร้างตาราง fillbook_ai_chats — แชทจะไม่ถูกบันทึก'); });
     useEffect(() => {
-      refreshChats();
-      // เข้าหน้านี้ครั้งแรกหลังเปิดแอป → เปิดแชทล่าสุดต่อให้
-      if (!chatResumed && !chatStore.length) {
-        chatResumed = true;
-        listChats().then(list => list[0] && !chatStore.length && openChat(list[0].id), () => {});
-      }
+      // ลบแชทเก่าเกิน 60 วันก่อน (ครั้งแรกต่อการโหลดแอป) แล้วค่อยโหลดรายการ
+      purgeOldChats().catch(() => {}).then(() => {
+        refreshChats();
+        // เข้าหน้านี้ครั้งแรกหลังเปิดแอป → เปิดแชทล่าสุดต่อให้
+        if (!chatResumed && !chatStore.length) {
+          chatResumed = true;
+          listChats().then(list => list[0] && !chatStore.length && openChat(list[0].id), () => {});
+        }
+      });
     }, []);
     const openChat = async (id) => {
       try {
@@ -334,7 +346,7 @@
               <div className="faint" style={{ fontSize: 12.5, marginTop: 16 }}>📈 แนบภาพกราฟจาก TradingView (ปุ่มรูปภาพข้างช่องพิมพ์ หรือวางภาพด้วย Ctrl+V) ให้ AI นับคลื่น Elliott + หาเป้าราคาได้</div>
               {!!(chats && chats.length) && (
                 <div className="aichat-hist">
-                  <div className="aichat-hist-h">แชทก่อนหน้า</div>
+                  <div className="aichat-hist-h">แชทก่อนหน้า <span style={{ fontWeight: 400, opacity: .6, fontSize: '.85em' }}>· ไม่ได้คุยต่อเกิน {CHAT_EXPIRE_DAYS} วัน ลบอัตโนมัติ</span></div>
                   {chats.map(c => (
                     <div key={c.id} className="aichat-hist-row">
                       <button className="aichat-hist-open" onClick={() => openChat(c.id)}>
