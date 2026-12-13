@@ -147,8 +147,39 @@
   window.AIReview = AIReview;
 
   // ---- หน้า "ถาม AI" -------------------------------------------------------
-  // เก็บแชทไว้ระดับโมดูล: สลับไปหน้าอื่นแล้วกลับมายังอยู่ · ไม่ลง localStorage
+  // แชทปัจจุบันอยู่ระดับโมดูล (สลับหน้าแล้วกลับมายังอยู่) + บันทึกลงตาราง fillbook_ai_chats (ตามไปทุกเครื่อง)
+  // ไม่ลง localStorage · ตารางไม่มี/บันทึกไม่ได้ = ใช้ได้เหมือนเดิมแต่ไม่เก็บประวัติ
   let chatStore = [];
+  let chatId = null;          // id แถวใน fillbook_ai_chats ของแชทที่เปิดอยู่
+  let chatResumed = false;    // เปิดแชทล่าสุดให้อัตโนมัติแล้วหรือยัง (ครั้งแรกที่เข้าหน้าต่อการโหลดแอป)
+  const CHAT_KEEP = 30;
+  const newId = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+  const chatsTbl = () => window.sbClient ? window.sbClient.from('fillbook_ai_chats') : null;
+  async function saveChat(messages) {
+    const t = chatsTbl(); if (!t) return false;
+    const clean = messages.filter((m, i) => !m.error && !(m.role === 'user' && messages[i + 1] && messages[i + 1].error));
+    if (!clean.length) return true;
+    if (!chatId) chatId = newId();
+    const first = clean.find(m => m.role === 'user');
+    const title = ((first && first.image ? '📈 ' : '') + (first ? first.content : '')).slice(0, 80);
+    const { error } = await t.upsert({ id: chatId, title, messages: clean, updated_at: new Date().toISOString() });
+    if (error) { console.error('[ai] save chat', error); return false; }
+    return true;
+  }
+  async function listChats() {
+    const t = chatsTbl(); if (!t) return [];
+    const { data, error } = await t.select('id,title,updated_at').order('updated_at', { ascending: false }).limit(CHAT_KEEP);
+    if (error) throw error;
+    return data || [];
+  }
+  async function loadChat(id) {
+    const t = chatsTbl(); if (!t) return null;
+    const { data, error } = await t.select('messages').eq('id', id).maybeSingle();
+    if (error) throw error;
+    return data && Array.isArray(data.messages) ? data.messages : null;
+  }
+  const fmtWhen = iso => { try { return new Date(iso).toLocaleString('th-TH-u-ca-gregory', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } };
   const SUGGEST = [
     'Theta คืออะไร ทำงานยังไงกับคนขายออปชั่น',
     'ทำไม IV ถึงลดลงหลังประกาศงบ',
@@ -221,6 +252,31 @@
     const fileRef = React.useRef(null);
     const settings = window.useSettings ? window.useSettings() : null;
     const endRef = React.useRef(null);
+    const [chats, setChats] = useState(null);     // รายการแชทก่อนหน้า (null = กำลังโหลด)
+    const [saveErr, setSaveErr] = useState('');
+    const refreshChats = () => listChats().then(setChats, e => { setChats([]); if (/relation|does not exist|schema cache/i.test((e && e.message) || '')) setSaveErr('ยังไม่ได้สร้างตาราง fillbook_ai_chats — แชทจะไม่ถูกบันทึก'); });
+    useEffect(() => {
+      refreshChats();
+      // เข้าหน้านี้ครั้งแรกหลังเปิดแอป → เปิดแชทล่าสุดต่อให้
+      if (!chatResumed && !chatStore.length) {
+        chatResumed = true;
+        listChats().then(list => list[0] && !chatStore.length && openChat(list[0].id), () => {});
+      }
+    }, []);
+    const openChat = async (id) => {
+      try {
+        const m = await loadChat(id);
+        if (m) { chatId = id; setMsgs(m); setImg(null); setImgErr(''); }
+      } catch (e) { setSaveErr('เปิดแชทนี้ไม่ได้'); }
+    };
+    const delChat = async (id) => {
+      if (!confirm('ลบแชทนี้?')) return;
+      const t = chatsTbl(); if (!t) return;
+      await t.delete().eq('id', id);
+      if (chatId === id) { chatId = null; setMsgs([]); }
+      refreshChats();
+    };
+    const newChat = () => { chatId = null; setMsgs([]); setImgErr(''); refreshChats(); };
     useEffect(() => { if (endRef.current) endRef.current.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, [msgs.length, busy]);
 
     // ตัดคำถามที่ล้มเหลว (user + error ที่ตามมา) ออกจากประวัติ ให้สลับ user/assistant ถูกเสมอ
@@ -228,7 +284,7 @@
     const imagesUsed = okMsgs().filter(m => m.image).length;
     const pickImage = async (file) => {
       setImgErr('');
-      if (imagesUsed >= MAX_IMAGES) { setImgErr('แชทนี้แนบภาพครบ ' + MAX_IMAGES + ' ภาพแล้ว กด "ใหม่" เพื่อเริ่มแชทใหม่'); return; }
+      if (imagesUsed >= MAX_IMAGES) { setImgErr('แชทนี้แนบภาพครบ ' + MAX_IMAGES + ' ภาพแล้ว กด "ใหม่" เพื่อเริ่มแชทใหม่ (แชทนี้ยังเก็บไว้)'); return; }
       try { setImg(await shrinkImage(file)); } catch (e) { setImgErr(e.message || 'เปิดรูปนี้ไม่ได้'); }
     };
     const onPaste = e => {
@@ -255,7 +311,9 @@
       payload.context = { valuations: valuationContext(settings), portfolio: portfolioContext() };
       try {
         const r = await call('ask', null, payload, 150000);
-        setMsgs(cur => [...cur, { role: 'assistant', content: r.text, sources: r.sources || [], cost: r.cost_usd, searches: r.searches }]);
+        const done = [...next, { role: 'assistant', content: r.text, sources: r.sources || [], cost: r.cost_usd, searches: r.searches }];
+        setMsgs(done);
+        saveChat(done).then(okSave => setSaveErr(okSave ? '' : 'บันทึกแชทไม่สำเร็จ (คำตอบยังอยู่ในหน้านี้)'));
       } catch (e) {
         setMsgs(cur => [...cur, { role: 'assistant', error: true, content: (e && e.message) || UNAVAILABLE }]);
       }
@@ -274,6 +332,20 @@
               <div className="faint" style={{ fontSize: 13, marginTop: 4 }}>คำถามข่าว/ราคาล่าสุด AI จะค้นเว็บให้ พร้อมลิงก์แหล่งข่าว</div>
               <div className="aichat-sugs">{SUGGEST.map(s => <button key={s} className="jchip" onClick={() => send(s)}>{s}</button>)}</div>
               <div className="faint" style={{ fontSize: 12.5, marginTop: 16 }}>📈 แนบภาพกราฟจาก TradingView (ปุ่มรูปภาพข้างช่องพิมพ์ หรือวางภาพด้วย Ctrl+V) ให้ AI นับคลื่น Elliott + หาเป้าราคาได้</div>
+              {!!(chats && chats.length) && (
+                <div className="aichat-hist">
+                  <div className="aichat-hist-h">แชทก่อนหน้า</div>
+                  {chats.map(c => (
+                    <div key={c.id} className="aichat-hist-row">
+                      <button className="aichat-hist-open" onClick={() => openChat(c.id)}>
+                        <span className="aichat-hist-t">{c.title || '(ไม่มีหัวข้อ)'}</span>
+                        <span className="faint aichat-hist-d">{fmtWhen(c.updated_at)}</span>
+                      </button>
+                      <button className="btn btn-sm btn-ghost" onClick={() => delChat(c.id)} title="ลบแชทนี้" aria-label="ลบแชทนี้"><Icon name="trash" size={14} /></button>
+                    </div>
+                  ))}
+                </div>
+              )}
               {window.ElliottGuide && <div style={{ textAlign: 'left', marginTop: 18 }}><window.ElliottGuide style={{ marginTop: 0 }} /></div>}
             </div>
           )}
@@ -312,6 +384,7 @@
           </div>
         )}
         {imgErr && <div className="ai-err" style={{ marginBottom: 8 }}>{imgErr}</div>}
+        {saveErr && <div className="faint" style={{ fontSize: 12, marginBottom: 6 }}>⚠️ {saveErr}</div>}
         <div className="aichat-bar">
           <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
             onChange={e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) pickImage(f); }} />
@@ -319,7 +392,7 @@
           <textarea className="input" rows="1" value={input} placeholder={img ? 'พิมพ์เพิ่ม หรือกดส่งเลย' : 'พิมพ์คำถาม…'}
             onChange={e => setInput(e.target.value)} onKeyDown={onKey} onPaste={onPaste} disabled={busy} />
           <button className="btn btn-primary" disabled={busy || (!input.trim() && !img)} onClick={() => send(input)}>ส่ง</button>
-          {!!msgs.length && <button className="btn" disabled={busy} onClick={() => { setMsgs([]); setImgErr(''); }} title="ล้างแชท">ใหม่</button>}
+          {!!msgs.length && <button className="btn" disabled={busy} onClick={newChat} title="เริ่มแชทใหม่ (แชทนี้ยังเก็บไว้ในแชทก่อนหน้า)">ใหม่</button>}
         </div>
         <div className="faint aichat-note">ข้อมูลเพื่อการศึกษา ไม่ใช่คำแนะนำการลงทุน · AI อาจผิดพลาดได้ ตรวจสอบจากแหล่งข้อมูลก่อนตัดสินใจ</div>
         </div>
