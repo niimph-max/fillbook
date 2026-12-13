@@ -858,3 +858,22 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.5; }
 .val-search .input { flex: 1; min-width: 0; border: 0; background: transparent; padding-left: 0; text-transform: uppercase; }
 .val-search .input:focus { outline: none; box-shadow: none; }
 .val-search .input::placeholder { text-transform: none; }
+
+/* ---- นำเข้า IBKR (ibkr.jsx) ---- */
+.ibkr-banner { display: flex; align-items: center; gap: 8px; padding: 8px 14px; margin: 10px 16px 0; border-radius: 10px; background: var(--warn-soft); color: var(--warn); font-size: 13px; cursor: pointer; line-height: 1.4; }
+.ibkr-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.ibkr-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; font-size: 13px; }
+.ibkr-card { margin-bottom: 10px; }
+.ibkr-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.ibkr-kind { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.ibkr-kind.k-close, .ibkr-kind.k-expire { background: rgba(96,165,250,.14); color: #60a5fa; }
+.ibkr-kind.k-assign, .ibkr-kind.k-exercise, .ibkr-kind.k-stock { background: var(--warn-soft); color: var(--warn); }
+.ibkr-strat { font-size: 12px; color: var(--text-dim, var(--text-faint)); }
+.ibkr-legs { font-size: 13px; margin: 8px 0 4px; line-height: 1.6; overflow-wrap: anywhere; }
+.ibkr-nums { font-size: 12px; }
+.ibkr-note { font-size: 12.5px; margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); line-height: 1.5; }
+.ibkr-note.warn { background: var(--warn-soft); color: var(--warn); }
+.ibkr-match { margin-top: 8px; font-size: 13px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ibkr-match select { max-width: 100%; font-size: 12.5px; }
+.ibkr-match .ibkr-note { flex-basis: 100%; }
+.ibkr-actions { display: flex; gap: 8px; margin-top: 10px; }
