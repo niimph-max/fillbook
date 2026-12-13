@@ -145,7 +145,23 @@
       location.hash = 'trades';
     };
     const dismiss = async d => { handled.add(d.id); setRows(r => r.filter(x => x.id !== d.id)); await setStatus(d.id, 'dismissed'); };
-    const dupRows = (rows || []).filter(d => window.FBIbkr.maybeDuplicate(d, state.trades));
+    // ---- หลายบัญชี IBKR (username เดียวกัน) → จับคู่บัญชีกับพอร์ตใน Fillbook · เก็บใน settings.ibkrAccounts ----
+    const settings = window.useSettings();
+    const pf = window.usePortfolios();
+    const acctMap = settings.ibkrAccounts || {};
+    const pfName = pid => ((pf.list || []).find(p => p.id === pid) || {}).name || pid;
+    const acctOf = d => (d.payload && d.payload.account) || '';
+    const allRows = rows || [];
+    const accounts = [...new Set(allRows.map(acctOf).filter(Boolean))].sort();
+    const unmapped = accounts.filter(a => !acctMap[a] || !(pf.list || []).some(p => p.id === acctMap[a]));
+    const mine = allRows.filter(d => !acctOf(d) || acctMap[acctOf(d)] === pf.current);
+    const elsewhere = {};   // pid → จำนวนร่างของพอร์ตอื่น
+    allRows.forEach(d => { const pid = acctMap[acctOf(d)]; if (acctOf(d) && pid && pid !== pf.current && !unmapped.includes(acctOf(d))) elsewhere[pid] = (elsewhere[pid] || 0) + 1; });
+    const [pickPf, setPickPf] = useState({});
+    const [editMap, setEditMap] = useState(false);
+    const saveMap = (acct, pid) => window.Store.setSettings({ ibkrAccounts: { ...acctMap, [acct]: pid } });
+    const knownAccts = [...new Set([...accounts, ...Object.keys(acctMap)])].sort();
+    const dupRows = mine.filter(d => window.FBIbkr.maybeDuplicate(d, state.trades));
     const dismissDups = async () => { for (const d of dupRows) await dismiss(d); };
 
     return (
@@ -166,14 +182,38 @@
         </div>
         {err && <div className="ibkr-note warn" style={{ marginBottom: 12 }}>{err}</div>}
 
+        {(unmapped.length > 0 || editMap) && (
+          <div className="card card-pad ibkr-map">
+            <div style={{ fontSize: 13.5, marginBottom: 8 }}>บัญชี IBKR นี้คู่กับพอร์ตไหนใน Fillbook? <span className="faint" style={{ fontSize: 12 }}>(ตั้งครั้งเดียว · ร่างจะเข้าพอร์ตที่เลือก)</span></div>
+            {(editMap ? knownAccts : unmapped).map(a => (
+              <div key={a} className="ibkr-map-row">
+                <b className="num">{a}</b>
+                <span className="faint" style={{ fontSize: 12 }}>{allRows.filter(d => acctOf(d) === a).length} ร่าง</span>
+                <select className="input" value={pickPf[a] || acctMap[a] || ''} onChange={e => setPickPf(m => ({ ...m, [a]: e.target.value }))}>
+                  <option value="">— เลือกพอร์ต —</option>
+                  {(pf.list || []).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+                <button className="btn btn-primary btn-sm" disabled={!(pickPf[a] || acctMap[a])} onClick={() => saveMap(a, pickPf[a] || acctMap[a])}>บันทึก</button>
+              </div>
+            ))}
+            {editMap && <button className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => setEditMap(false)}>เสร็จ</button>}
+          </div>
+        )}
+        {Object.keys(elsewhere).map(pid => (
+          <div key={pid} className="ibkr-note" style={{ marginBottom: 10 }}>
+            มีอีก {elsewhere[pid]} ร่างของพอร์ต <b>{pfName(pid)}</b> —{' '}
+            <a href="#ibkr" onClick={e => { e.preventDefault(); window.Store.switchPortfolio(pid); }}>สลับไปพอร์ตนั้น</a>
+          </div>
+        ))}
+
         {rows == null ? <div className="faint">กำลังโหลด…</div>
-          : !rows.length ? <div className="card card-pad faint" style={{ textAlign: 'center' }}>ไม่มีร่างรอยืนยัน</div>
+          : !mine.length ? <div className="card card-pad faint" style={{ textAlign: 'center' }}>ไม่มีร่างรอยืนยันของพอร์ต {pfName(pf.current)}</div>
           : <>
             <div className="ibkr-bar">
-              <span>รอยืนยัน {rows.length} รายการ</span>
+              <span>พอร์ต {pfName(pf.current)} · รอยืนยัน {mine.length} รายการ{knownAccts.length > 0 && !editMap && <> · <a href="#ibkr" onClick={e => { e.preventDefault(); setEditMap(true); }}>เปลี่ยนบัญชี↔พอร์ต</a></>}</span>
               {dupRows.length > 0 && <button className="btn btn-ghost btn-sm" onClick={dismissDups}>ข้ามที่อาจบันทึกไว้แล้ว ({dupRows.length})</button>}
             </div>
-            {rows.map(d => <DraftCard key={d.id} d={d} trades={state.trades} onReview={review} onDismiss={dismiss} />)}
+            {mine.map(d => <DraftCard key={d.id} d={d} trades={state.trades} onReview={review} onDismiss={dismiss} />)}
           </>}
       </div>
     );

@@ -82,7 +82,7 @@ async function fetchStatement(token: string, queryId: string): Promise<string> {
 
 // ---------- แปลงเป็นขา + จับกลุ่ม ----------
 type Leg = {
-  asset: "OPT" | "STK"; symbol: string; putCall: "P" | "C" | null; strike: number | null; expiry: string | null;
+  account: string; asset: "OPT" | "STK"; symbol: string; putCall: "P" | "C" | null; strike: number | null; expiry: string | null;
   side: 1 | -1; qty: number; price: number; commission: number; realizedPnl: number;
   openClose: "O" | "C"; date: string; time: string; orderTime: string; notes: string; tradeIds: string[];
 };
@@ -98,7 +98,7 @@ export function legsFromTrades(rows: Attrs[]): Leg[] {
     if (t.levelOfDetail && t.levelOfDetail !== "EXECUTION") continue;
     if (t.assetCategory !== "OPT" && t.assetCategory !== "STK") continue;
     const oc = (t.openCloseIndicator || "").includes("C") ? "C" : "O";
-    const key = [t.ibOrderID || t.tradeID, t.conid, oc].join("|");
+    const key = [t.accountId, t.ibOrderID || t.tradeID, t.conid, oc].join("|");
     if (!byOrder.has(key)) byOrder.set(key, []);
     byOrder.get(key)!.push(t);
   }
@@ -111,6 +111,7 @@ export function legsFromTrades(rows: Attrs[]): Leg[] {
     const price = fills.reduce((s, x) => s + Math.abs(num(x.quantity)) * num(x.tradePrice), 0) / qty;
     const dt = f.dateTime || "";
     legs.push({
+      account: f.accountId || "",
       asset: f.assetCategory as "OPT" | "STK",
       symbol: f.underlyingSymbol || f.symbol,
       putCall: f.assetCategory === "OPT" ? (f.putCall as "P" | "C") : null,
@@ -186,13 +187,14 @@ export type Draft = {
   group_key: string; kind: "open" | "close" | "expire" | "assign" | "exercise" | "stock";
   trade_date: string; symbol: string; strategy: string | null; payload: Record<string, unknown>;
 };
-export function buildDrafts(xml: string, syncFrom?: string): { drafts: Draft[]; account: string; from: string; to: string } {
+// Query เดียวดึงได้หลายบัญชี (username เดียวกัน) → 1 <FlexStatement> ต่อบัญชี · ทุกแถวมี accountId
+export function buildDrafts(xml: string, syncFrom?: string): { drafts: Draft[]; accounts: string[]; from: string; to: string } {
   const st = elements(xml, "FlexStatement")[0] || {};
   const legs = legsFromTrades(elements(xml, "Trade")).filter((l) => !syncFrom || l.date >= syncFrom);
   // ขาที่ส่งคำสั่งเวลาเดียวกัน ตัวเดียวกัน ฝั่งเปิด/ปิดเดียวกัน = ชุดเดียวกัน (combo order)
   const groups = new Map<string, Leg[]>();
   for (const l of legs) {
-    const k = [l.symbol, l.orderTime, l.openClose, l.asset].join("|");
+    const k = [l.account, l.symbol, l.orderTime, l.openClose, l.asset].join("|");
     if (!groups.has(k)) groups.set(k, []);
     groups.get(k)!.push(l);
   }
@@ -210,6 +212,7 @@ export function buildDrafts(xml: string, syncFrom?: string): { drafts: Draft[]; 
         kind, trade_date: g[0].date, symbol: g[0].symbol,
         strategy: p.strategy, // ฝั่งปิด = กลยุทธ์ตอนเปิดที่คาดไว้ (แอปจับคู่กับไม้ในสมุดเอง)
         payload: {
+          account: g[0].account,
           legs: p.legs, combo: p.combo || null, partOf: parts.length > 1 ? parts.length : null,
           commission: r2(p.legs.reduce((s, l) => s + l.commission, 0)),
           realizedPnl: r2(p.legs.reduce((s, l) => s + l.realizedPnl, 0)),
@@ -219,7 +222,8 @@ export function buildDrafts(xml: string, syncFrom?: string): { drafts: Draft[]; 
     });
   }
   drafts.sort((a, b) => String(a.payload.orderTime).localeCompare(String(b.payload.orderTime)));
-  return { drafts, account: st.accountId || "", from: ymd(st.fromDate || "") || "", to: ymd(st.toDate || "") || "" };
+  const accounts = elements(xml, "FlexStatement").map((x) => x.accountId).filter(Boolean);
+  return { drafts, accounts, from: ymd(st.fromDate || "") || "", to: ymd(st.toDate || "") || "" };
 }
 
 // ---------- วันหมดอายุ token ----------
@@ -242,7 +246,7 @@ async function runSync(admin: any, userId: string, source: "cron" | "manual") {
   try {
     if (!token || !queryId) throw new Error("ยังไม่ได้ตั้ง secret IBKR_FLEX_TOKEN / IBKR_FLEX_QUERY_ID");
     const xml = await fetchStatement(token, queryId);
-    const { drafts, from, to } = buildDrafts(xml, syncFrom);
+    const { drafts, accounts, from, to } = buildDrafts(xml, syncFrom);
     let added = 0;
     if (drafts.length) {
       const rows = drafts.map((d) => ({ ...d, user_id: userId, status: "draft" }));
@@ -252,7 +256,7 @@ async function runSync(admin: any, userId: string, source: "cron" | "manual") {
       if (error) throw new Error("บันทึกตาราง ibkr_imports ไม่ได้: " + (error.message || JSON.stringify(error)));
       added = (data || []).length;
     }
-    Object.assign(status, { ok: true, message: `ช่วง ${from} – ${to} · พบ ${drafts.length} รายการ · ใหม่ ${added}`, added, found: drafts.length, period_from: from, period_to: to });
+    Object.assign(status, { ok: true, message: `${accounts.length} บัญชี · ช่วง ${from} – ${to} · พบ ${drafts.length} รายการ · ใหม่ ${added}`, added, found: drafts.length, period_from: from, period_to: to });
   } catch (e) {
     Object.assign(status, { ok: false, message: String((e as Error)?.message || e).slice(0, 500), added: 0 });
   }
