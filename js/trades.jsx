@@ -97,6 +97,8 @@
     const feeClose = t.feeClose != null ? t.feeClose : null;
     return { ...t, assetType: t.assetType || 'option', qty: Math.abs(t.contracts || 1), side: (t.contracts || 0) < 0 ? -1 : 1, deltaIV: t.deltaIV || '', openNote: t.openNote || '', closeNote: t.closeNote || '', result: t.result || '', feeOpen, feeClose };
   }
+  window.tradeToForm = (t) => fromTrade(t);
+  window.emptyTradeForm = (type) => emptyTrade(type);
   function toTrade(f) {
     const assetType = f.assetType || 'option';
     const stock = assetType === 'stock';
@@ -487,13 +489,51 @@
     const [confirmDel, setConfirmDel] = useState(null);
     const [showLimit, setShowLimit] = useState(false);
     const [prefill, setPrefill] = useState(null);
+    const [imp, setImp] = useState(null);   // ร่างจาก IBKR ที่กำลังตรวจ { importId, title }
     useEffect(() => {
+      // มาจากหน้า "นำเข้า IBKR" (ibkr.jsx): { form, tradeId (ปิดไม้เดิม) | null (ไม้ใหม่), importId, title }
+      const im = window.OZL_IMPORT;
+      if (im) {
+        window.OZL_IMPORT = null;
+        const target = im.tradeId != null ? state.trades.find(t => t.id === im.tradeId) : null;
+        if (im.tradeId != null && !target) return;
+        setImp({ importId: im.importId, title: im.title });
+        setPrefill(im.form);
+        setEditing(target || 'new');
+        return;
+      }
       const p = window.OZL_PREFILL;
       if (!p) return;
       window.OZL_PREFILL = null;
       setPrefill(tradeFromPlan(p));
       setEditing('new');
     }, []);
+    // บันทึก (รองรับปิดบางส่วน: แยกเป็นไม้ที่ปิด + ไม้ที่ยังเปิด) → คืน id ของไม้ที่บันทึก
+    const saveTrade = (t, f) => {
+      const isClosed = t.status === 'Closed' || t.status === 'Rolled';
+      const fullQty = Math.abs(f.qty || 0);
+      const closedQty = (f.qtyClosed != null && f.qtyClosed !== '') ? Math.abs(f.qtyClosed) : fullQty;
+      const partial = isClosed && closedQty > 0 && closedQty < fullQty;
+      if (!partial) {
+        if (editing === 'new') return window.Store.addTrade(t).id;
+        window.Store.updateTrade(editing.id, t); return editing.id;
+      }
+      const remQty = fullQty - closedQty;
+      const propFee = (fee, q) => fee != null ? +((fee * q) / fullQty).toFixed(2) : fee;
+      const realized = toTrade({ ...f, qty: closedQty, feeOpen: propFee(f.feeOpen, closedQty) });
+      const remainOpen = toTrade({ ...f, qty: remQty, status: 'Opened', closeDate: null, exitPrice: null, result: '', feeClose: null, closeNote: '', qtyClosed: null, feeOpen: propFee(f.feeOpen, remQty), sellExit: null, buyExit: null });
+      let id;
+      if (editing === 'new') id = window.Store.addTrade(realized).id;
+      else { window.Store.updateTrade(editing.id, realized); id = editing.id; }
+      window.Store.addTrade(remainOpen);
+      return id;
+    };
+    // ปิดฟอร์ม · ถ้ามาจากหน้านำเข้า IBKR → กลับไปหน้านั้น
+    const closeForm = () => {
+      const back = !!imp;
+      setEditing(null); setPrefill(null); setImp(null);
+      if (back) location.hash = 'ibkr';
+    };
     const atLimit = !window.IS_PRO && state.trades.filter(t => (t.assetType || 'option') === 'option').length >= (window.FREE_TRADE_LIMIT || 50);
     const openNewTrade = () => { if (atLimit) setShowLimit(true); else setEditing('new'); };
 
@@ -600,31 +640,19 @@
           </div>
         </Card>
 
-        <Drawer open={!!editing} onClose={() => { setEditing(null); setPrefill(null); }}
-          title={editing === 'new' ? (prefill ? 'เทรดใหม่จากแผน' : 'เพิ่มเทรดใหม่') : (editing && editing.ticker + ' · ' + sShort(editing.strategy))}
-          sub={editing === 'new' ? (prefill ? 'กรอกจากแผนที่เช็กไว้แล้ว — ตรวจอีกครั้งแล้วกดบันทึก' : 'กรอกข้อมูล — P/L และ ROR คำนวณให้อัตโนมัติ') : 'แก้ไขรายละเอียดเทรด'}>
+        <Drawer open={!!editing} onClose={() => closeForm()}
+          title={imp ? imp.title : editing === 'new' ? (prefill ? 'เทรดใหม่จากแผน' : 'เพิ่มเทรดใหม่') : (editing && editing.ticker + ' · ' + sShort(editing.strategy))}
+          sub={imp ? 'ตัวเลขจาก IBKR — ตรวจอีกครั้งแล้วกดบันทึก (ยังไม่เข้าสมุดจนกว่าจะกด)' : editing === 'new' ? (prefill ? 'กรอกจากแผนที่เช็กไว้แล้ว — ตรวจอีกครั้งแล้วกดบันทึก' : 'กรอกข้อมูล — P/L และ ROR คำนวณให้อัตโนมัติ') : 'แก้ไขรายละเอียดเทรด'}>
           {editing && <TradeForm
             key={prefill ? 'pf' : (editing === 'new' ? 'new' : editing.id)}
-            initial={editing === 'new' ? (prefill || emptyTrade()) : fromTrade(editing)}
+            initial={prefill || (editing === 'new' ? emptyTrade() : fromTrade(editing))}
             onSave={(t, f) => {
-              const isClosed = t.status === 'Closed' || t.status === 'Rolled';
-              const fullQty = Math.abs(f.qty || 0);
-              const closedQty = (f.qtyClosed != null && f.qtyClosed !== '') ? Math.abs(f.qtyClosed) : fullQty;
-              const partial = isClosed && closedQty > 0 && closedQty < fullQty;
-              if (!partial) {
-                if (editing === 'new') window.Store.addTrade(t); else window.Store.updateTrade(editing.id, t);
-                setEditing(null); setPrefill(null); return;
-              }
-              const remQty = fullQty - closedQty;
-              const propFee = (fee, q) => fee != null ? +((fee * q) / fullQty).toFixed(2) : fee;
-              const realized = toTrade({ ...f, qty: closedQty, feeOpen: propFee(f.feeOpen, closedQty) });
-              const remainOpen = toTrade({ ...f, qty: remQty, status: 'Opened', closeDate: null, exitPrice: null, result: '', feeClose: null, closeNote: '', qtyClosed: null, feeOpen: propFee(f.feeOpen, remQty) });
-              if (editing === 'new') { window.Store.addTrade(realized); window.Store.addTrade(remainOpen); }
-              else { window.Store.updateTrade(editing.id, realized); window.Store.addTrade(remainOpen); }
-              setEditing(null); setPrefill(null);
+              const savedId = saveTrade(t, f);
+              if (imp && window.FBIbkrConfirm) window.FBIbkrConfirm(imp.importId, savedId);
+              closeForm();
             }}
-            onCancel={() => { setEditing(null); setPrefill(null); }}
-            onDelete={editing === 'new' ? null : () => setConfirmDel(editing)} />}
+            onCancel={() => closeForm()}
+            onDelete={editing === 'new' || imp ? null : () => setConfirmDel(editing)} />}
         </Drawer>
 
         <Confirm open={!!confirmDel} onClose={() => setConfirmDel(null)} danger

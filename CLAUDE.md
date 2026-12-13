@@ -33,7 +33,7 @@
 - โดเมน `fillbookapp.com` ซื้อผ่าน **Netlify** (ราว มิ.ย. 2026) — ต่ออายุ + จัดการ DNS ที่ Netlify (Domains) · เว็บเสิร์ฟจาก GitHub Pages · ห้ามลบ DNS record ที่ชี้ไป GitHub Pages
 - แอปใช้ React 18 UMD + Babel standalone (JSX แปลงในเบราว์เซอร์) — แต่ละ `<script type="text/babel">` แยก scope → แชร์ของผ่าน `Object.assign(window, {...})`
 - Supabase: config ที่ `js/supabase-config.js` (มีแค่ URL + **anon key** ซึ่งเปิดเผยได้โดยออกแบบ ตัวกันจริงคือ RLS) · **ห้าม commit service key**
-- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v63`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
+- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v64`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
 
 ```
 index.html        หน้าแรก (ข่าว + ความรู้) — ไทยล้วน ไม่โหลด i18n
@@ -108,6 +108,16 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 - เจ้าของ**ไม่รับ assign เน้นตัดขาดทุน** → หน้านี้เน้นขาดทุน ไม่ใช่เงินรับหุ้น · ราคาใช้ `window.useQuotePrices` (export จาก valuation.jsx)
 - แถว "กระจุกตัวรายธีม" ในเช็คก่อนเทรดแสดงเงินสด (% ของ NLV) ประกอบ — ไม่เปลี่ยนผลผ่าน/ไม่ผ่าน (NLV รวมเงินสดอยู่แล้ว)
 
+## 5.0.3 นำเข้าเทรดจาก IBKR (ibkr.js + ibkr.jsx + Edge Function `fillbook-ibkr`)
+
+- แผนงาน (ธ.ค. 2026): ① ตั้ง Flex Query ✅ → ② import + จับขาเป็นกลยุทธ์ ✅ (ยังไม่มี AI ร่างเหตุผล/ติด tag) → ③ ต่อเข้าแชท AI → ④ สรุปผลรายเดือน (P&L/win rate คิดด้วย SQL, AI แค่เขียนสรุป · AI ห้ามแนะนำซื้อขาย)
+- IBKR: Activity Flex Query ชื่อ "Fillbook Sync" (XML · Trades=Execution · Open Positions · Option Exercises/Assignments/Expirations · Realized & Unrealized Performance) · ดึงผ่าน Flex Web Service (`SendRequest` → `GetStatement`, code 1019 = รอ)
+- Secrets ของ `fillbook-ibkr`: `IBKR_FLEX_TOKEN` · `IBKR_FLEX_QUERY_ID` · `IBKR_TOKEN_EXPIRES` (YYYY-MM-DD — IBKR ไม่บอกผ่าน API, ใช้เตือน ≤14 วัน) · `IBKR_USER_ID` (เจ้าของ) · `IBKR_SYNC_FROM` (ไม่บังคับ: ข้ามเทรดก่อนวันนี้) · ใช้ `FILLBOOK_CRON_SECRET` ร่วม · ต้องปิด "Verify JWT" · **ห้ามใส่ token/query id/เลขบัญชีในโค้ด** (repo public)
+- ตัวเลขทุกตัวจาก IBKR ตรงๆ ไม่ผ่าน AI · fill หลายก้อน (ibOrderID เดียวกัน) รวมเป็นขาเดียว · ขาที่ `orderTime` ตรงกัน = combo เดียวกัน → จับกลยุทธ์ด้วยกฎ (ฝั่งปิดกลับทิศก่อนจับ) · Iron Condor = แยก Bull Put + Bear Call · หมดอายุ (`notes` Ep) / assign (A) / exercise (Ex)
+- เก็บในตารางพัก `ibkr_imports` (`supabase/ibkr_imports.sql`, status draft/confirmed/dismissed, กันซ้ำด้วย `group_key` = tradeID) + `ibkr_sync_status` — **ฟังก์ชันไม่เขียนตาราง `trades`** (กันชนระบบซิงก์ local-first) · pg_cron `fillbook-ibkr-sync` `0 1 * * 2-6` (08:00 ไทย อ.–ส.)
+- หน้า `#ibkr` "นำเข้า IBKR" (เมนูต่อจากบันทึกบทเรียน): ปุ่มซิงค์ · การ์ดร่าง · ปิดไม้ = จับคู่ไม้ Opened ในสมุด (ตัว/strike/วันหมดอายุ, FIFO, เลือกเองได้) · "ตรวจแล้วบันทึก" → `window.OZL_IMPORT` → เปิดฟอร์มเดิมในหน้า Options (ปิดบางส่วนแยกไม้ให้เอง) → กดบันทึก = `confirmed` + กลับหน้า #ibkr · รายการหุ้นให้บันทึกในหน้าหุ้นเอง · แถบเตือนบนสุด (`IBKRTokenBanner`): token ≤14 วัน / ซิงค์พัง / ไม่ได้ซิงค์ ≥5 วัน
+- ทดสอบ: ไฟล์ตัวอย่างจริง 30 วัน (39 executions → 24 ร่าง จับกลยุทธ์ถูกหมด) · **ห้าม commit ไฟล์ XML จริง** (มีเลขบัญชี)
+
 ## 5.1 AI (กลุ่ม fillbook — ใช้ร่วมกับแอปอื่นของเจ้าของได้)
 
 - แอปเรียก **Edge Function `fillbook-ai`** เท่านั้น (`supabase/functions/fillbook-ai/index.ts` — วางใน Supabase Dashboard เอง) · **ห้ามใส่ API key ในโค้ด**
@@ -146,6 +156,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 | #17 | หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (ค้นเว็บ) |
 | #18 | ค้นเว็บได้ 5 ครั้ง/คำถาม (ปรับได้ด้วย `FILLBOOK_AI_MAX_SEARCHES`) + สั่งให้ค้นอย่างคุ้ม
 | #19 | ปุ่มแชร์ Facebook · X · Threads · คัดลอกลิงก์ ในหน้าอ่าน Market Digest สาธารณะ |
+| #44 | นำเข้าเทรดจาก IBKR (Flex Web Service → `fillbook-ibkr` → `ibkr_imports` → หน้า #ibkr ยืนยันผ่านฟอร์มเดิม) + เตือน token |
 | #43 | กล่องความรู้ "วิธีอ่าน Elliott Wave" (หน้ามูลค่าหุ้น + หน้าถาม AI) |
 | #42 | แนบภาพกราฟในหน้า "ถาม AI" → AI นับคลื่น Elliott + เป้า Fibonacci + เทียบมูลค่าหุ้น (ต้องวางโค้ด `fillbook-ai` ใหม่) |
 | #40–#41 | ปิดสรุปเย็น 19:00 ชั่วคราว + ซ่อนการ์ดบน Dashboard |

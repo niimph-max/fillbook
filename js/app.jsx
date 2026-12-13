@@ -171,6 +171,8 @@
     { id: 'digest', label: 'Market Digest', short: 'Digest', th: 'สรุปเช้า + สรุปเย็น', icon: 'news' },
     { id: 'ai', label: 'ถาม AI', short: 'AI', th: 'ออปชั่น + ข่าวหุ้น', icon: 'chat' },
   ];
+  // นำเข้าเทรดจาก IBKR — ต่อท้าย "บันทึกบทเรียน" (ไม่ดันแท็บล่างบนมือถือ) · สิทธิ์จริงตรวจที่ Edge Function (IBKR_USER_ID) + RLS
+  const IBKR_NAV = { id: 'ibkr', label: 'นำเข้า IBKR', short: 'IBKR', th: 'ร่างเทรดรอยืนยัน', icon: 'download' };
   // ลิงก์ส่วนตัว (เปิดแท็บใหม่) — เก็บในตาราง Supabase `private_links` (RLS: อ่านได้เฉพาะเจ้าของแถว)
   // ไม่ใส่ URL ในโค้ด (repo เป็น public) · ไม่เก็บลง localStorage · โหลดไม่ได้/ไม่มีแถว = ไม่แสดงอะไร
   function usePrivateLinks() {
@@ -279,6 +281,7 @@
     const curPid = window.Store.getCurrentPortfolio();
     const isPartnerAcct = isPartnerFundAccount((window.Store.getPortfolios().find(p => p.id === curPid) || {}).name);
     let navItems = wlOwner ? NAV : NAV.filter(n => n.id !== 'watchlist');
+    { const k = navItems.findIndex(n => n.id === 'journal'); navItems = [...navItems.slice(0, k + 1), IBKR_NAV, ...navItems.slice(k + 1)]; }
     if (isPartnerAcct) navItems = [...navItems, FUND_NAV];
 
     useEffect(() => { const h = () => setRoute((location.hash || '').replace('#', '') || 'dashboard'); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
@@ -317,6 +320,7 @@
     else if (route === 'plan') Page = <window.PlanPage />;
     else if (route === 'value' && window.ValuationPage) Page = <window.ValuationPage />;
     else if (route === 'stress' && window.StressPage) Page = <window.StressPage />;
+    else if (route === 'ibkr' && window.IBKRPage) Page = <window.IBKRPage />;
     else if (route === 'journal') Page = <window.JournalPage />;
     else if (baseRoute === 'digest') Page = <window.DigestPage id={subRoute} />;
     else if (route === 'ai' && window.AIChatPage) Page = <window.AIChatPage />;
@@ -400,6 +404,7 @@
         </aside>
 
         <main className="main">
+          {window.IBKRTokenBanner && <window.IBKRTokenBanner go={go} />}
           <div className="topbar">
             <div className="tb-title">
               {/* มือถือ: แถบเมนูซ้ายถูกซ่อน → ปุ่มกลับหน้าหลัก (index.html) */}
