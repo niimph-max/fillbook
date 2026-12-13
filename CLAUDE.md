@@ -33,7 +33,7 @@
 - โดเมน `fillbookapp.com` ซื้อผ่าน **Netlify** (ราว มิ.ย. 2026) — ต่ออายุ + จัดการ DNS ที่ Netlify (Domains) · เว็บเสิร์ฟจาก GitHub Pages · ห้ามลบ DNS record ที่ชี้ไป GitHub Pages
 - แอปใช้ React 18 UMD + Babel standalone (JSX แปลงในเบราว์เซอร์) — แต่ละ `<script type="text/babel">` แยก scope → แชร์ของผ่าน `Object.assign(window, {...})`
 - Supabase: config ที่ `js/supabase-config.js` (มีแค่ URL + **anon key** ซึ่งเปิดเผยได้โดยออกแบบ ตัวกันจริงคือ RLS) · **ห้าม commit service key**
-- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v64`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
+- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v65`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
 
 ```
 index.html        หน้าแรก (ข่าว + ความรู้) — ไทยล้วน ไม่โหลด i18n
@@ -111,6 +111,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 ## 5.0.3 นำเข้าเทรดจาก IBKR (ibkr.js + ibkr.jsx + Edge Function `fillbook-ibkr`)
 
 - แผนงาน (ธ.ค. 2026): ① ตั้ง Flex Query ✅ → ② import + จับขาเป็นกลยุทธ์ ✅ (ยังไม่มี AI ร่างเหตุผล/ติด tag) → ③ ต่อเข้าแชท AI → ④ สรุปผลรายเดือน (P&L/win rate คิดด้วย SQL, AI แค่เขียนสรุป · AI ห้ามแนะนำซื้อขาย)
+- **2 บัญชี IBKR (username เดียวกัน) → token เดียว + Query เดียว เลือกทั้ง 2 บัญชีในช่อง Accounts** · คู่กับพอร์ต Fillbook "Me" และ "Baansingthong" · ร่างเก็บ `payload.account` · จับคู่บัญชี↔พอร์ตในหน้า #ibkr เก็บใน `settings.ibkrAccounts` (ไม่ใส่เลขบัญชีในโค้ด) · หน้าแสดงเฉพาะร่างของพอร์ตที่เลือกอยู่ + ลิงก์สลับพอร์ต
 - IBKR: Activity Flex Query ชื่อ "Fillbook Sync" (XML · Trades=Execution · Open Positions · Option Exercises/Assignments/Expirations · Realized & Unrealized Performance) · ดึงผ่าน Flex Web Service (`SendRequest` → `GetStatement`, code 1019 = รอ)
 - Secrets ของ `fillbook-ibkr`: `IBKR_FLEX_TOKEN` · `IBKR_FLEX_QUERY_ID` · `IBKR_TOKEN_EXPIRES` (YYYY-MM-DD — IBKR ไม่บอกผ่าน API, ใช้เตือน ≤14 วัน) · `IBKR_USER_ID` (เจ้าของ) · `IBKR_SYNC_FROM` (ไม่บังคับ: ข้ามเทรดก่อนวันนี้) · ใช้ `FILLBOOK_CRON_SECRET` ร่วม · ต้องปิด "Verify JWT" · **ห้ามใส่ token/query id/เลขบัญชีในโค้ด** (repo public)
 - ตัวเลขทุกตัวจาก IBKR ตรงๆ ไม่ผ่าน AI · fill หลายก้อน (ibOrderID เดียวกัน) รวมเป็นขาเดียว · ขาที่ `orderTime` ตรงกัน = combo เดียวกัน → จับกลยุทธ์ด้วยกฎ (ฝั่งปิดกลับทิศก่อนจับ) · Iron Condor = แยก Bull Put + Bear Call · หมดอายุ (`notes` Ep) / assign (A) / exercise (Ex)
@@ -156,6 +157,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 | #17 | หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (ค้นเว็บ) |
 | #18 | ค้นเว็บได้ 5 ครั้ง/คำถาม (ปรับได้ด้วย `FILLBOOK_AI_MAX_SEARCHES`) + สั่งให้ค้นอย่างคุ้ม
 | #19 | ปุ่มแชร์ Facebook · X · Threads · คัดลอกลิงก์ ในหน้าอ่าน Market Digest สาธารณะ |
+| #45 | นำเข้า IBKR รองรับ 2 บัญชี (Me / Baansingthong) จับคู่บัญชี↔พอร์ต |
 | #44 | นำเข้าเทรดจาก IBKR (Flex Web Service → `fillbook-ibkr` → `ibkr_imports` → หน้า #ibkr ยืนยันผ่านฟอร์มเดิม) + เตือน token |
 | #43 | กล่องความรู้ "วิธีอ่าน Elliott Wave" (หน้ามูลค่าหุ้น + หน้าถาม AI) |
 | #42 | แนบภาพกราฟในหน้า "ถาม AI" → AI นับคลื่น Elliott + เป้า Fibonacci + เทียบมูลค่าหุ้น (ต้องวางโค้ด `fillbook-ai` ใหม่) |

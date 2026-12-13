@@ -877,3 +877,6 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.5; }
 .ibkr-match select { max-width: 100%; font-size: 12.5px; }
 .ibkr-match .ibkr-note { flex-basis: 100%; }
 .ibkr-actions { display: flex; gap: 8px; margin-top: 10px; }
+.ibkr-map { margin-bottom: 12px; }
+.ibkr-map-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.ibkr-map-row select { flex: 1; min-width: 140px; max-width: 260px; }
