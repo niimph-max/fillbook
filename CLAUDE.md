@@ -33,7 +33,7 @@
 - โดเมน `fillbookapp.com` ซื้อผ่าน **Netlify** (ราว มิ.ย. 2026) — ต่ออายุ + จัดการ DNS ที่ Netlify (Domains) · เว็บเสิร์ฟจาก GitHub Pages · ห้ามลบ DNS record ที่ชี้ไป GitHub Pages
 - แอปใช้ React 18 UMD + Babel standalone (JSX แปลงในเบราว์เซอร์) — แต่ละ `<script type="text/babel">` แยก scope → แชร์ของผ่าน `Object.assign(window, {...})`
 - Supabase: config ที่ `js/supabase-config.js` (มีแค่ URL + **anon key** ซึ่งเปิดเผยได้โดยออกแบบ ตัวกันจริงคือ RLS) · **ห้าม commit service key**
-- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v69`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
+- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v70`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
 
 ```
 index.html        หน้าแรก (ข่าว + ความรู้) — ไทยล้วน ไม่โหลด i18n
@@ -158,6 +158,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 | #17 | หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (ค้นเว็บ) |
 | #18 | ค้นเว็บได้ 5 ครั้ง/คำถาม (ปรับได้ด้วย `FILLBOOK_AI_MAX_SEARCHES`) + สั่งให้ค้นอย่างคุ้ม
 | #19 | ปุ่มแชร์ Facebook · X · Threads · คัดลอกลิงก์ ในหน้าอ่าน Market Digest สาธารณะ |
+| #51 | กล่อง NLV จาก IBKR: จับคู่บัญชีที่ยังไม่ผูกพอร์ตได้ในกล่องเลย (บัญชีที่ไม่มีเทรดจะไม่โผล่ให้ผูกในหน้า #ibkr) |
 | #50 | นำเข้า NLV รายวัน + Realized จาก IBKR ลงหน้า Daily NLV (ทั้ง 2 พอร์ต กดปุ่มเดียว) — ต้องวางโค้ด `fillbook-ibkr` ใหม่ + เพิ่มหัวข้อ NAV ใน Flex Query |
 | #49 | ถาม AI: ลบแชทที่ไม่ได้คุยต่อเกิน 60 วันอัตโนมัติ (ประหยัดพื้นที่ Supabase) |
 | #48 | ถาม AI: ประวัติแชทเก็บใน Supabase (`fillbook_ai_chats`) ตามไปทุกเครื่อง + รายการแชทก่อนหน้า |

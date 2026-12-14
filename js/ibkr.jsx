@@ -66,6 +66,7 @@
     const [busy, setBusy] = useState(false);
     const [open, setOpen] = useState(false);
     const [done, setDone] = useState('');
+    const [pick, setPick] = useState({});
     const load = useCallback(() => {
       if (!sb()) return;
       sb().from('ibkr_imports').select('id,trade_date,payload').eq('kind', 'nlv').eq('status', 'draft')
@@ -129,14 +130,33 @@
         <div className="ibkr-nlv-head">
           <window.Icon name="download" size={16} />
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 600 }}>NLV จาก IBKR รอเข้าสมุด {ready.length} วัน</div>
+            <div style={{ fontWeight: 600 }}>{ready.length ? 'NLV จาก IBKR รอเข้าสมุด ' + ready.length + ' วัน' : 'NLV จาก IBKR รอจับคู่บัญชีกับพอร์ต'}</div>
             <div className="faint" style={{ fontSize: 12, marginTop: 2 }}>
               {Object.keys(byPid).map(pid => pfName(pid) + ' ' + byPid[pid].length + ' วัน').join(' · ')}
               {ready.length > 0 && <> · ใหม่ {fresh} · ค่าต่างจากที่กรอกไว้ {changed}</>}
             </div>
           </div>
         </div>
-        {unmapped.length > 0 && <div className="ibkr-note warn">บัญชี {unmapped.join(', ')} ยังไม่ได้จับคู่กับพอร์ต — ตั้งในหน้า <a href="#ibkr">นำเข้า IBKR</a> ก่อน</div>}
+        {unmapped.length > 0 && (
+          <div className="ibkr-note warn" style={{ color: 'inherit' }}>
+            <div style={{ color: 'var(--warn)' }}>บัญชี IBKR นี้ยังไม่ได้จับคู่กับพอร์ต — เลือกพอร์ตครั้งเดียว (ดู NLV ล่าสุดเทียบกับพอร์ตได้)</div>
+            {unmapped.map(a => {
+              const its = items.filter(x => x.acct === a);
+              const last = its[its.length - 1];
+              return (
+                <div key={a} className="ibkr-map-row">
+                  <b className="num">{a || '(ไม่มีเลขบัญชี)'}</b>
+                  <span className="faint" style={{ fontSize: 12 }}>{its.length} วัน{last ? ' · NLV ' + T.fmtDate(last.r.trade_date) + ' = ' + T.fmtMoney(last.nlv) : ''}</span>
+                  <select className="input" value={pick[a] || ''} onChange={e => setPick(m => ({ ...m, [a]: e.target.value }))}>
+                    <option value="">— เลือกพอร์ต —</option>
+                    {list.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                  </select>
+                  <button className="btn btn-primary btn-sm" disabled={!pick[a] || !a} onClick={() => window.Store.setSettings({ ibkrAccounts: { ...acctMap, [a]: pick[a] } })}>บันทึก</button>
+                </div>
+              );
+            })}
+          </div>
+        )}
         {ready.length > 0 && <>
           <div className="faint" style={{ fontSize: 12, marginTop: 8, lineHeight: 1.6 }}>แทนเฉพาะ NLV และ Realized ของวันนั้น · โน้ตและเงินฝาก/ถอนที่กรอกไว้อยู่ครบ</div>
           <div className="ibkr-actions" style={{ flexWrap: 'wrap' }}>
