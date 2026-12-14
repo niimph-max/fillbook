@@ -151,6 +151,7 @@
   // ไม่ลง localStorage · ตารางไม่มี/บันทึกไม่ได้ = ใช้ได้เหมือนเดิมแต่ไม่เก็บประวัติ
   let chatStore = [];
   let chatId = null;          // id แถวใน fillbook_ai_chats ของแชทที่เปิดอยู่
+  let chatHasRow = false;     // แชทนี้มีแถวในตารางแล้ว → บันทึกต่อไม่ส่ง title (ชื่อที่เปลี่ยนเองไม่ถูกทับ)
   let chatResumed = false;    // เปิดแชทล่าสุดให้อัตโนมัติแล้วหรือยัง (ครั้งแรกที่เข้าหน้าต่อการโหลดแอป)
   const CHAT_KEEP = 30;
   const CHAT_EXPIRE_DAYS = 60;  // แชทที่ไม่ได้คุยต่อเกิน 60 วัน ลบทิ้งอัตโนมัติ (ประหยัดพื้นที่ Supabase)
@@ -164,9 +165,11 @@
     if (!clean.length) return true;
     if (!chatId) chatId = newId();
     const first = clean.find(m => m.role === 'user');
-    const title = ((first && first.image ? '📈 ' : '') + (first ? first.content : '')).slice(0, 80);
-    const { error } = await t.upsert({ id: chatId, title, messages: clean, updated_at: new Date().toISOString() });
+    const row = { id: chatId, messages: clean, updated_at: new Date().toISOString() };
+    if (!chatHasRow) row.title = ((first && first.image ? '📈 ' : '') + (first ? first.content : '')).slice(0, 80);
+    const { error } = await t.upsert(row);
     if (error) { console.error('[ai] save chat', error); return false; }
+    chatHasRow = true;
     return true;
   }
   async function listChats() {
@@ -181,6 +184,12 @@
     const cutoff = new Date(Date.now() - CHAT_EXPIRE_DAYS * 86400000).toISOString();
     const { error } = await t.delete().lt('updated_at', cutoff);
     if (error) console.warn('[ai] purge old chats', error);
+  }
+  async function renameChat(id, title) {
+    const t = chatsTbl(); if (!t) return false;
+    const { error } = await t.update({ title: title.slice(0, 80) }).eq('id', id);
+    if (error) { console.error('[ai] rename chat', error); return false; }
+    return true;
   }
   async function loadChat(id) {
     const t = chatsTbl(); if (!t) return null;
@@ -278,17 +287,26 @@
     const openChat = async (id) => {
       try {
         const m = await loadChat(id);
-        if (m) { chatId = id; setMsgs(m); setImg(null); setImgErr(''); }
+        if (m) { chatId = id; chatHasRow = true; setMsgs(m); setImg(null); setImgErr(''); }
       } catch (e) { setSaveErr('เปิดแชทนี้ไม่ได้'); }
     };
     const delChat = async (id) => {
       if (!confirm('ลบแชทนี้?')) return;
       const t = chatsTbl(); if (!t) return;
       await t.delete().eq('id', id);
-      if (chatId === id) { chatId = null; setMsgs([]); }
+      if (chatId === id) { chatId = null; chatHasRow = false; setMsgs([]); }
       refreshChats();
     };
-    const newChat = () => { chatId = null; setMsgs([]); setImgErr(''); refreshChats(); };
+    const [editing, setEditing] = useState(null);   // { id, text } = กำลังเปลี่ยนชื่อแชท
+    const saveRename = async () => {
+      const e = editing; if (!e) return;
+      const title = e.text.trim();
+      setEditing(null);
+      if (!title) return;
+      setChats(cs => (cs || []).map(c => c.id === e.id ? { ...c, title } : c));
+      if (!(await renameChat(e.id, title))) { setSaveErr('เปลี่ยนชื่อไม่สำเร็จ'); refreshChats(); }
+    };
+    const newChat = () => { chatId = null; chatHasRow = false; setMsgs([]); setImgErr(''); refreshChats(); };
     useEffect(() => { if (endRef.current) endRef.current.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, [msgs.length, busy]);
 
     // ตัดคำถามที่ล้มเหลว (user + error ที่ตามมา) ออกจากประวัติ ให้สลับ user/assistant ถูกเสมอ
@@ -349,11 +367,20 @@
                   <div className="aichat-hist-h">แชทก่อนหน้า <span style={{ fontWeight: 400, opacity: .6, fontSize: '.85em' }}>· ไม่ได้คุยต่อเกิน {CHAT_EXPIRE_DAYS} วัน ลบอัตโนมัติ</span></div>
                   {chats.map(c => (
                     <div key={c.id} className="aichat-hist-row">
+                      {editing && editing.id === c.id ? <>
+                        <input className="input aichat-hist-input" autoFocus maxLength={80} value={editing.text}
+                          onChange={e => setEditing({ id: c.id, text: e.target.value })}
+                          onKeyDown={e => { if (e.key === 'Enter') saveRename(); else if (e.key === 'Escape') setEditing(null); }} />
+                        <button className="btn btn-sm btn-primary" onClick={saveRename} title="บันทึกชื่อ" aria-label="บันทึกชื่อ"><Icon name="check" size={14} /></button>
+                        <button className="btn btn-sm btn-ghost" onClick={() => setEditing(null)} title="ยกเลิก" aria-label="ยกเลิก">✕</button>
+                      </> : <>
                       <button className="aichat-hist-open" onClick={() => openChat(c.id)}>
                         <span className="aichat-hist-t">{c.title || '(ไม่มีหัวข้อ)'}</span>
                         <span className="faint aichat-hist-d">{fmtWhen(c.updated_at)}</span>
                       </button>
+                      <button className="btn btn-sm btn-ghost" onClick={() => setEditing({ id: c.id, text: c.title || '' })} title="เปลี่ยนชื่อ" aria-label="เปลี่ยนชื่อ"><Icon name="edit" size={14} /></button>
                       <button className="btn btn-sm btn-ghost" onClick={() => delChat(c.id)} title="ลบแชทนี้" aria-label="ลบแชทนี้"><Icon name="trash" size={14} /></button>
+                      </>}
                     </div>
                   ))}
                 </div>
