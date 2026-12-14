@@ -4,7 +4,7 @@
    • ร่างเทรดมาจากตาราง ibkr_imports (Edge Function `fillbook-ibkr` ดึงจาก IBKR Flex ทุกเช้า / กดซิงค์เอง)
    • กด "ตรวจแล้วบันทึก" → เปิดฟอร์มบันทึกเทรดเดิม (หน้า Options) พร้อมค่าจาก IBKR → กดบันทึกเอง = ยืนยัน
    • ไม่มีอะไรเข้าสมุดเองอัตโนมัติ · แปลงข้อมูลด้วย FBIbkr (ibkr.js)
-   Exports window.IBKRPage, window.IBKRTokenBanner, window.FBIbkrConfirm
+   Exports window.IBKRPage, window.IBKRTokenBanner, window.FBIbkrConfirm, window.IBKRNlvImport
    ============================================================ */
 (function () {
   const { useState, useEffect, useCallback } = React;
@@ -52,6 +52,125 @@
       </div>
     );
   }
+
+
+  // ---- กล่อง "NLV จาก IBKR" ในหน้า Daily NLV ----
+  // แถว kind='nlv' ใน ibkr_imports (ฟังก์ชันดึงจากหัวข้อ NAV ของ Flex) → กดนำเข้าครั้งเดียวลงทุกพอร์ตที่จับคู่บัญชีไว้
+  // แทนเฉพาะ NLV + Realized · โน้ต/ฝาก-ถอนเดิมอยู่ครบ · วันที่ = วันตลาดอเมริกา
+  function IBKRNlvImport() {
+    const T = window.TL;
+    const settings = window.useSettings();
+    const pf = window.usePortfolios();
+    window.useStore();   // รีเรนเดอร์เมื่อข้อมูลพอร์ตเปลี่ยน
+    const [rows, setRows] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const [open, setOpen] = useState(false);
+    const [done, setDone] = useState('');
+    const load = useCallback(() => {
+      if (!sb()) return;
+      sb().from('ibkr_imports').select('id,trade_date,payload').eq('kind', 'nlv').eq('status', 'draft')
+        .order('trade_date', { ascending: true }).limit(1000)
+        .then(({ data, error }) => setRows(error ? [] : (data || []).filter(r => !handled.has(r.id))), () => setRows([]));
+    }, []);
+    useEffect(load, [load]);
+    if (!rows || (!rows.length && !done)) return null;
+
+    const acctMap = settings.ibkrAccounts || {};
+    const list = pf.list || [];
+    const pfName = pid => (list.find(p => p.id === pid) || {}).name || pid;
+    let all = {}; try { all = window.Store.exportAll().data || {}; } catch (e) {}
+    const existing = (pid, date) => (((all[pid] || {}).daily) || []).find(d => d.date === date);
+    const items = rows.map(r => {
+      const acct = (r.payload && r.payload.account) || '';
+      const pid = acctMap[acct] && list.some(p => p.id === acctMap[acct]) ? acctMap[acct] : null;
+      const nlv = r.payload && r.payload.nlv, realized = r.payload ? r.payload.realized : null;
+      const old = pid ? existing(pid, r.trade_date) : null;
+      const same = old && Math.abs((old.nlv || 0) - nlv) < 0.005 && (old.realized == null ? realized == null : realized != null && Math.abs(old.realized - realized) < 0.005);
+      return { r, acct, pid, nlv, realized, old, same };
+    });
+    const ready = items.filter(x => x.pid);
+    const unmapped = [...new Set(items.filter(x => !x.pid).map(x => x.acct))];
+    const byPid = {};
+    ready.forEach(x => { (byPid[x.pid] = byPid[x.pid] || []).push(x); });
+    const changed = ready.filter(x => x.old && !x.same).length;
+    const fresh = ready.filter(x => !x.old).length;
+
+    const mark = async (ids, status) => {
+      ids.forEach(id => handled.add(id));
+      for (let i = 0; i < ids.length; i += 200) {
+        const { error } = await sb().from('ibkr_imports').update({ status, updated_at: new Date().toISOString() }).in('id', ids.slice(i, i + 200));
+        if (error) console.error('[ibkr] nlv status', error);
+      }
+    };
+    const importAll = async () => {
+      if (!ready.length) return;
+      setBusy(true);
+      const msgs = [];
+      Object.keys(byPid).forEach(pid => {
+        const n = window.Store.upsertDailyFor(pid, byPid[pid].map(x => ({ date: x.r.trade_date, nlv: x.nlv, realized: x.realized })));
+        msgs.push(pfName(pid) + ' ' + n + ' วัน');
+      });
+      await mark(ready.map(x => x.r.id), 'confirmed');
+      setRows(rs => rs.filter(r => !handled.has(r.id)));
+      setDone('นำเข้าแล้ว: ' + msgs.join(' · '));
+      setBusy(false);
+    };
+    const skipAll = async () => {
+      if (!confirm('ข้าม NLV จาก IBKR ' + ready.length + ' วันนี้? (จะไม่ขึ้นมาให้นำเข้าอีก)')) return;
+      setBusy(true);
+      await mark(ready.map(x => x.r.id), 'dismissed');
+      setRows(rs => rs.filter(r => !handled.has(r.id)));
+      setBusy(false);
+    };
+
+    if (!rows.length) return <div className="card card-pad ibkr-nlv" style={{ marginBottom: 18 }}><span style={{ color: 'var(--pos-bright)' }}>✓</span> {done}</div>;
+    return (
+      <div className="card card-pad ibkr-nlv" style={{ marginBottom: 18 }}>
+        <div className="ibkr-nlv-head">
+          <window.Icon name="download" size={16} />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 600 }}>NLV จาก IBKR รอเข้าสมุด {ready.length} วัน</div>
+            <div className="faint" style={{ fontSize: 12, marginTop: 2 }}>
+              {Object.keys(byPid).map(pid => pfName(pid) + ' ' + byPid[pid].length + ' วัน').join(' · ')}
+              {ready.length > 0 && <> · ใหม่ {fresh} · ค่าต่างจากที่กรอกไว้ {changed}</>}
+            </div>
+          </div>
+        </div>
+        {unmapped.length > 0 && <div className="ibkr-note warn">บัญชี {unmapped.join(', ')} ยังไม่ได้จับคู่กับพอร์ต — ตั้งในหน้า <a href="#ibkr">นำเข้า IBKR</a> ก่อน</div>}
+        {ready.length > 0 && <>
+          <div className="faint" style={{ fontSize: 12, marginTop: 8, lineHeight: 1.6 }}>แทนเฉพาะ NLV และ Realized ของวันนั้น · โน้ตและเงินฝาก/ถอนที่กรอกไว้อยู่ครบ</div>
+          <div className="ibkr-actions" style={{ flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" disabled={busy} onClick={importAll}><window.Icon name="check" size={15} />{busy ? 'กำลังบันทึก…' : 'นำเข้าทั้งหมด'}</button>
+            <button className="btn" disabled={busy} onClick={() => setOpen(v => !v)}>{open ? 'ซ่อนรายละเอียด' : 'ดูรายละเอียด'}</button>
+            <button className="btn btn-ghost" disabled={busy} onClick={skipAll}>ข้าม</button>
+          </div>
+          {open && Object.keys(byPid).map(pid => (
+            <div key={pid} style={{ marginTop: 12 }}>
+              <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>{pfName(pid)}</div>
+              <div className="tbl-wrap" style={{ maxHeight: 280, overflowY: 'auto' }}>
+                <table className="tbl ibkr-nlv-tbl">
+                  <thead><tr><th>วันที่</th><th className="r">NLV IBKR</th><th className="r">Realized</th><th className="r">ที่กรอกไว้</th></tr></thead>
+                  <tbody>
+                    {byPid[pid].slice().reverse().map(x => (
+                      <tr key={x.r.id}>
+                        <td className="num muted">{T.fmtDate(x.r.trade_date)}</td>
+                        <td className="r num" style={{ fontWeight: 600 }}>{T.fmtMoney(x.nlv)}</td>
+                        <td className="r">{x.realized != null ? <window.PL value={x.realized} /> : <span className="faint">—</span>}</td>
+                        <td className="r num">{!x.old ? <span className="faint">ใหม่</span>
+                          : x.same ? <span className="faint">ตรงกัน</span>
+                          : <span style={{ color: 'var(--warn)' }}>{T.fmtMoney(x.old.nlv)}{x.old.realized != null ? ' · ' + T.fmtMoney(x.old.realized) : ''}</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ))}
+        </>}
+      </div>
+    );
+  }
+  window.IBKRNlvImport = IBKRNlvImport;
 
   const fmtTime = iso => { try { return new Date(iso).toLocaleString('th-TH-u-ca-gregory', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return iso; } };
 
@@ -113,7 +232,7 @@
 
     const load = useCallback(() => {
       if (!sb()) { setErr('ต้องเข้าสู่ระบบก่อน'); setRows([]); return; }
-      sb().from('ibkr_imports').select('*').eq('status', 'draft').order('trade_date', { ascending: true }).order('id', { ascending: true })
+      sb().from('ibkr_imports').select('*').eq('status', 'draft').neq('kind', 'nlv').order('trade_date', { ascending: true }).order('id', { ascending: true })
         .then(({ data, error }) => {
           if (error) { setErr(/relation|does not exist|schema cache/i.test(error.message || '') ? 'ยังไม่ได้สร้างตาราง ibkr_imports ใน Supabase' : (error.message || 'โหลดไม่ได้')); setRows([]); return; }
           setErr(''); setRows((data || []).filter(d => !handled.has(d.id)));

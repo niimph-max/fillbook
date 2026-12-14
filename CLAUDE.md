@@ -33,7 +33,7 @@
 - โดเมน `fillbookapp.com` ซื้อผ่าน **Netlify** (ราว มิ.ย. 2026) — ต่ออายุ + จัดการ DNS ที่ Netlify (Domains) · เว็บเสิร์ฟจาก GitHub Pages · ห้ามลบ DNS record ที่ชี้ไป GitHub Pages
 - แอปใช้ React 18 UMD + Babel standalone (JSX แปลงในเบราว์เซอร์) — แต่ละ `<script type="text/babel">` แยก scope → แชร์ของผ่าน `Object.assign(window, {...})`
 - Supabase: config ที่ `js/supabase-config.js` (มีแค่ URL + **anon key** ซึ่งเปิดเผยได้โดยออกแบบ ตัวกันจริงคือ RLS) · **ห้าม commit service key**
-- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v68`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
+- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v69`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
 
 ```
 index.html        หน้าแรก (ข่าว + ความรู้) — ไทยล้วน ไม่โหลด i18n
@@ -117,6 +117,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 - ตัวเลขทุกตัวจาก IBKR ตรงๆ ไม่ผ่าน AI · fill หลายก้อน (ibOrderID เดียวกัน) รวมเป็นขาเดียว · ขาที่ `orderTime` ตรงกัน = combo เดียวกัน → จับกลยุทธ์ด้วยกฎ (ฝั่งปิดกลับทิศก่อนจับ) · Iron Condor = แยก Bull Put + Bear Call · หมดอายุ (`notes` Ep) / assign (A) / exercise (Ex)
 - เก็บในตารางพัก `ibkr_imports` (`supabase/ibkr_imports.sql`, status draft/confirmed/dismissed, กันซ้ำด้วย `group_key` = tradeID) + `ibkr_sync_status` — **ฟังก์ชันไม่เขียนตาราง `trades`** (กันชนระบบซิงก์ local-first) · pg_cron `fillbook-ibkr-sync` `0 1 * * 2-6` (08:00 ไทย อ.–ส.) — ตั้งแล้ว 13 ธ.ค. 2026 (jobid 2, สร้างโดยคัดลอกคำสั่งจาก `fillbook-premarket` ด้วย `replace()` เพื่อไม่ต้องเห็นค่า cron secret) · secrets ใส่ครบแล้ว (`IBKR_SYNC_FROM` = 2026-12-10, token หมด 2027-11-14)
 - หน้า `#ibkr` "นำเข้า IBKR" (เมนูต่อจากบันทึกบทเรียน): ปุ่มซิงค์ · การ์ดร่าง · ปิดไม้ = จับคู่ไม้ Opened ในสมุด (ตัว/strike/วันหมดอายุ, FIFO, เลือกเองได้) · "ตรวจแล้วบันทึก" → `window.OZL_IMPORT` → เปิดฟอร์มเดิมในหน้า Options (ปิดบางส่วนแยกไม้ให้เอง) → กดบันทึก = `confirmed` + กลับหน้า #ibkr · รายการหุ้นให้บันทึกในหน้าหุ้นเอง · แถบเตือนบนสุด (`IBKRTokenBanner`): token ≤14 วัน / ซิงค์พัง / ไม่ได้ซิงค์ ≥5 วัน
+- **NLV รายวัน (ธ.ค. 2026):** Flex Query ต้องมีหัวข้อ "Net Asset Value (NAV) in Base" → `<EquitySummaryByReportDateInBase>` (`reportDate`, `total`, `cash`) · ฟังก์ชัน `buildNlv` เก็บเป็นแถว `kind='nlv'` ใน `ibkr_imports` (`group_key` = `nlv:<บัญชี>:<วันที่>`, payload `{account, nlv, realized, cash}`) · Realized ของวัน = ผลรวม `fifoPnlRealized` ของเทรดวันนั้น (0 = null) · ไม่กรองด้วย `IBKR_SYNC_FROM` · วันที่ = **วันตลาดอเมริกา** (เจ้าของกรอกแบบนี้อยู่แล้ว) · หน้า #ibkr ไม่แสดงแถว nlv · กล่อง `IBKRNlvImport` บนสุดของหน้า Daily NLV: กด "นำเข้าทั้งหมด" ครั้งเดียวลงทุกพอร์ตตาม `settings.ibkrAccounts` (`Store.upsertDailyFor(pid, recs)`) → **แทนเฉพาะ NLV + Realized** (โน้ต/ฝาก-ถอนเดิมอยู่ · ไม่แตะ totalDeposit) → status confirmed · "ข้าม" = dismissed
 - ทดสอบ: ไฟล์ตัวอย่างจริง 30 วัน (39 executions → 24 ร่าง จับกลยุทธ์ถูกหมด) · **ห้าม commit ไฟล์ XML จริง** (มีเลขบัญชี)
 
 ## 5.1 AI (กลุ่ม fillbook — ใช้ร่วมกับแอปอื่นของเจ้าของได้)
@@ -157,6 +158,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 | #17 | หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (ค้นเว็บ) |
 | #18 | ค้นเว็บได้ 5 ครั้ง/คำถาม (ปรับได้ด้วย `FILLBOOK_AI_MAX_SEARCHES`) + สั่งให้ค้นอย่างคุ้ม
 | #19 | ปุ่มแชร์ Facebook · X · Threads · คัดลอกลิงก์ ในหน้าอ่าน Market Digest สาธารณะ |
+| #50 | นำเข้า NLV รายวัน + Realized จาก IBKR ลงหน้า Daily NLV (ทั้ง 2 พอร์ต กดปุ่มเดียว) — ต้องวางโค้ด `fillbook-ibkr` ใหม่ + เพิ่มหัวข้อ NAV ใน Flex Query |
 | #49 | ถาม AI: ลบแชทที่ไม่ได้คุยต่อเกิน 60 วันอัตโนมัติ (ประหยัดพื้นที่ Supabase) |
 | #48 | ถาม AI: ประวัติแชทเก็บใน Supabase (`fillbook_ai_chats`) ตามไปทุกเครื่อง + รายการแชทก่อนหน้า |
 | #47 | ถาม AI เห็นพอร์ตที่ถืออยู่ทุกพอร์ต (ส่ง `context.portfolio` ทุกคำถาม) — ต้องวางโค้ด `fillbook-ai` ใหม่ |

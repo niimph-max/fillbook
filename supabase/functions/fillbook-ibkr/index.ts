@@ -184,7 +184,7 @@ function classifyOpen(legs: Leg[]): Part[] {
 }
 
 export type Draft = {
-  group_key: string; kind: "open" | "close" | "expire" | "assign" | "exercise" | "stock";
+  group_key: string; kind: "open" | "close" | "expire" | "assign" | "exercise" | "stock" | "nlv";
   trade_date: string; symbol: string; strategy: string | null; payload: Record<string, unknown>;
 };
 // Query เดียวดึงได้หลายบัญชี (username เดียวกัน) → 1 <FlexStatement> ต่อบัญชี · ทุกแถวมี accountId
@@ -226,6 +226,32 @@ export function buildDrafts(xml: string, syncFrom?: string): { drafts: Draft[]; 
   return { drafts, accounts, from: ymd(st.fromDate || "") || "", to: ymd(st.toDate || "") || "" };
 }
 
+// ---------- NLV รายวัน (หัวข้อ "Net Asset Value (NAV) in Base" → <EquitySummaryByReportDateInBase>) ----------
+// วันที่ = reportDate (วันตลาดอเมริกา) · NLV = total · Realized ของวัน = ผลรวม fifoPnlRealized ของเทรดวันนั้น (ตัวเลข IBKR ตรงๆ)
+// ไม่กรองด้วย IBKR_SYNC_FROM (ย้อนหลังได้ทั้งช่วงของ Flex Query) · เจ้าของกดนำเข้าเองในหน้า Daily NLV
+export function buildNlv(xml: string): Draft[] {
+  const realized = new Map<string, number>();
+  for (const t of elements(xml, "Trade")) {
+    const d = ymd(t.tradeDate || "");
+    if (!d || t.fifoPnlRealized == null || t.fifoPnlRealized === "") continue;
+    const k = (t.accountId || "") + "|" + d;
+    realized.set(k, (realized.get(k) || 0) + num(t.fifoPnlRealized));
+  }
+  const out = new Map<string, Draft>();
+  for (const e of elements(xml, "EquitySummaryByReportDateInBase")) {
+    const d = ymd(e.reportDate || "");
+    if (!d || e.total == null || e.total === "") continue;
+    const acct = e.accountId || "";
+    const rk = acct + "|" + d;
+    const rz = realized.has(rk) ? r2(realized.get(rk)!) : null;
+    out.set(rk, {
+      group_key: "nlv:" + acct + ":" + d, kind: "nlv", trade_date: d, symbol: "NLV", strategy: null,
+      payload: { account: acct, nlv: r2(num(e.total)), realized: rz && rz !== 0 ? rz : null, cash: e.cash != null && e.cash !== "" ? r2(num(e.cash)) : null },
+    });
+  }
+  return [...out.values()].sort((a, b) => a.trade_date.localeCompare(b.trade_date));
+}
+
 // ---------- วันหมดอายุ token ----------
 function tokenInfo() {
   const exp = (Deno.env.get("IBKR_TOKEN_EXPIRES") || "").trim();
@@ -247,7 +273,14 @@ async function runSync(admin: any, userId: string, source: "cron" | "manual") {
     if (!token || !queryId) throw new Error("ยังไม่ได้ตั้ง secret IBKR_FLEX_TOKEN / IBKR_FLEX_QUERY_ID");
     const xml = await fetchStatement(token, queryId);
     const { drafts, accounts, from, to } = buildDrafts(xml, syncFrom);
-    let added = 0;
+    const nlv = buildNlv(xml);
+    let added = 0, nlvAdded = 0;
+    if (nlv.length) {
+      const { data, error } = await admin.from("ibkr_imports")
+        .upsert(nlv.map((d) => ({ ...d, user_id: userId, status: "draft" })), { onConflict: "user_id,group_key", ignoreDuplicates: true }).select("id");
+      if (error) throw new Error("บันทึก NLV ลงตาราง ibkr_imports ไม่ได้: " + (error.message || JSON.stringify(error)));
+      nlvAdded = (data || []).length;
+    }
     if (drafts.length) {
       const rows = drafts.map((d) => ({ ...d, user_id: userId, status: "draft" }));
       // ซ้ำ (group_key เดิม) = ข้าม ไม่ทับสถานะที่เจ้าของยืนยัน/ข้ามไปแล้ว
@@ -256,7 +289,7 @@ async function runSync(admin: any, userId: string, source: "cron" | "manual") {
       if (error) throw new Error("บันทึกตาราง ibkr_imports ไม่ได้: " + (error.message || JSON.stringify(error)));
       added = (data || []).length;
     }
-    Object.assign(status, { ok: true, message: `${accounts.length} บัญชี · ช่วง ${from} – ${to} · พบ ${drafts.length} รายการ · ใหม่ ${added}`, added, found: drafts.length, period_from: from, period_to: to });
+    Object.assign(status, { ok: true, message: `${accounts.length} บัญชี · ช่วง ${from} – ${to} · พบ ${drafts.length} รายการ · ใหม่ ${added}` + (nlv.length ? ` · NLV ${nlv.length} วัน (ใหม่ ${nlvAdded})` : ` · ไม่พบ NLV (เพิ่มหัวข้อ NAV ใน Flex Query)`), added, found: drafts.length, period_from: from, period_to: to });
   } catch (e) {
     Object.assign(status, { ok: false, message: String((e as Error)?.message || e).slice(0, 500), added: 0 });
   }
