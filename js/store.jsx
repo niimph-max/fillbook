@@ -507,6 +507,30 @@
       if (wasTombed) sbSaveWatchlist();
       if (portfolio !== slice.portfolio) sbSaveMeta(root.current);
     },
+    // นำเข้า NLV จาก IBKR ทีละหลายวัน ลงพอร์ตไหนก็ได้ (ไม่ต้องสลับพอร์ต)
+    // recs = [{date, nlv, realized}] · แทนเฉพาะฟิลด์ที่ส่งมา (โน้ต/ฝาก-ถอนเดิมอยู่ครบ · ไม่แตะ totalDeposit)
+    upsertDailyFor(pid, recs) {
+      if (!root.data[pid] || !recs || !recs.length) return 0;
+      const slice = root.data[pid];
+      const byDate = new Map((slice.daily || []).map(d => [d.date, d]));
+      let tombCleared = false;
+      const saved = [];
+      for (const r of recs) {
+        if (!r || !r.date) continue;
+        const merged = { ...(byDate.get(r.date) || {}), ...r };
+        byDate.set(r.date, merged);
+        saved.push(merged);
+        const key = dailyKey(pid, r.date);
+        if (isTomb(root.settings && root.settings.deleted, 'daily', key)) { clearTomb('daily', key); tombCleared = true; }
+      }
+      const daily = [...byDate.values()].filter(d => d && d.date).sort((a, b) => a.date.localeCompare(b.date));
+      root = { ...root, data: { ...root.data, [pid]: { ...slice, daily } } };
+      if (pid === root.current) state = root.data[pid];
+      notify();
+      saved.forEach(rec => sbSave('daily_nlv', { date: dailyKey(pid, rec.date), data: { ...rec, portfolioId: pid }, updated_at: nowISO() }));
+      if (tombCleared) sbSaveWatchlist();
+      return saved.length;
+    },
     deleteDaily(date) {
       const slice = curSlice();
       const rec = slice.daily.find(d => d.date === date);

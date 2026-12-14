@@ -58,6 +58,9 @@
     return (
       <div className="content">
 
+        {/* ── NLV จาก IBKR รอนำเข้า (ibkr.jsx) ── */}
+        {window.IBKRNlvImport && <window.IBKRNlvImport />}
+
         {/* ── Road to goal header card ── */}
         <Card style={{ marginBottom: 18 }}>
           <div className="card-head" style={{ marginBottom: 14 }}>

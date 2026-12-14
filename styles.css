@@ -878,6 +878,9 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.5; }
 .ibkr-match .ibkr-note { flex-basis: 100%; }
 .ibkr-actions { display: flex; gap: 8px; margin-top: 10px; }
 .ibkr-map { margin-bottom: 12px; }
+.ibkr-nlv-head { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; }
+.ibkr-nlv-head > svg { margin-top: 2px; color: var(--accent-2); flex: 0 0 auto; }
+.ibkr-nlv-tbl td, .ibkr-nlv-tbl th { white-space: nowrap; }
 .ibkr-map-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 .ibkr-map-row select { flex: 1; min-width: 140px; max-width: 260px; }
 /* ---- ถาม AI: แชทก่อนหน้า (fillbook_ai_chats) ---- */
