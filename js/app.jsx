@@ -167,7 +167,8 @@
     { id: 'watchlist', label: 'Watchlist', short: 'จับตา', th: 'จับตา + แจ้งเตือน', icon: 'eye', pro: true },
     { id: 'stress', label: 'จำลองหุ้นลง', short: 'จำลอง', th: 'ถ้าหุ้นลงพร้อมกัน พอร์ตเสียเท่าไร', icon: 'flame' },
     { id: 'value', label: 'มูลค่าหุ้น', short: 'มูลค่า', th: 'มูลค่าเหมาะสม (จาก Qualtrim)', icon: 'finance' },
-    { id: 'weekly', label: 'Weekly', short: 'สัปดาห์', th: 'วิเคราะห์รายสัปดาห์ + LEAP', icon: 'weekly', pro: true },
+    // ซ่อนจากเมนูชั่วคราว (ธ.ค. 2026 เจ้าของไม่ค่อยได้ใช้) · หน้ายังเปิดได้ที่ #weekly · เปิดคืน = เอา // ออก
+    // { id: 'weekly', label: 'Weekly', short: 'สัปดาห์', th: 'วิเคราะห์รายสัปดาห์ + LEAP', icon: 'weekly', pro: true },
     { id: 'digest', label: 'Market Digest', short: 'Digest', th: 'สรุปเช้า + สรุปเย็น', icon: 'news' },
     { id: 'ai', label: 'ถาม AI', short: 'AI', th: 'ออปชั่น + ข่าวหุ้น', icon: 'chat' },
   ];
