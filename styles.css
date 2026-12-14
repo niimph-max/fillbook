@@ -891,3 +891,4 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.5; }
 .aichat-hist-open:hover{background:var(--accent-soft)}
 .aichat-hist-t{flex:1;min-width:0;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .aichat-hist-d{font-size:11.5px;white-space:nowrap}
+.aichat-hist-input{flex:1;min-width:0;font-size:13.5px;padding:6px 8px}
