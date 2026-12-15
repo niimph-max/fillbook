@@ -54,9 +54,10 @@ for select
 to authenticated
 using (auth.uid() = user_id);
 
--- ตัวตั้งเวลา 08:00 น. ไทย (= 01:00 UTC) อังคาร–เสาร์ (= หลังตลาด US ปิดของ จ.–ศ.)
+-- ตัวตั้งเวลา 14:00 + 20:00 น. ไทย (= 07:00, 13:00 UTC) อังคาร–เสาร์ (= หลัง IBKR รวมเทรดของ จ.–ศ. เสร็จ)
+-- (เดิม 08:00 ไทย = 20:00 ET ยังเร็วไป IBKR ยังไม่รวมเทรดวันนั้น · เปลี่ยน ธ.ค. 2026: select cron.alter_job(2, schedule := '0 7,13 * * 2-6'))
 -- <ANON_KEY> = anon key ใน js/supabase-config.js · <CRON_SECRET> = ค่าเดียวกับ secret FILLBOOK_CRON_SECRET
--- select cron.schedule('fillbook-ibkr-sync', '0 1 * * 2-6', $$
+-- select cron.schedule('fillbook-ibkr-sync', '0 7,13 * * 2-6', $$
 --   select net.http_post(
 --     url := 'https://<project-ref>.supabase.co/functions/v1/fillbook-ibkr',
 --     headers := jsonb_build_object('Content-Type', 'application/json', 'Authorization', 'Bearer <ANON_KEY>', 'x-cron-secret', '<CRON_SECRET>'),
