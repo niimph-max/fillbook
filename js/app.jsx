@@ -157,23 +157,23 @@
   }
 
   const NAV = [
-    { id: 'dashboard', label: 'Dashboard', short: 'ภาพรวม', th: 'ภาพรวมพอร์ต', icon: 'dashboard' },
-    { id: 'stocks', label: 'หุ้น', short: 'หุ้น', th: 'บัญชีรายไม้ · ต้นทุนเฉลี่ย', icon: 'coins' },
-    { id: 'trades', label: 'Options', short: 'Options', th: 'บันทึกเทรดออปชั่น', icon: 'trades' },
-    { id: 'plan', label: 'เช็คก่อนเทรด', short: 'เช็ค', th: 'ขนาดไม้ + เช็กลิสต์ความเสี่ยง', icon: 'shield' },
-    { id: 'daily', label: 'Daily NLV', short: 'NLV', th: 'NLV รายวัน', icon: 'daily' },
-    { id: 'summary', label: 'สรุปผลเทรด', short: 'สรุป', th: 'ตามกลยุทธ์/ticker', icon: 'summary' },
-    { id: 'journal', label: 'บันทึกบทเรียน', short: 'บทเรียน', th: 'รีวิวไม้ที่ปิด + นิสัยการเทรด', icon: 'book' },
-    { id: 'watchlist', label: 'Watchlist', short: 'จับตา', th: 'จับตา + แจ้งเตือน', icon: 'eye', pro: true },
-    { id: 'stress', label: 'จำลองหุ้นลง', short: 'จำลอง', th: 'ถ้าหุ้นลงพร้อมกัน พอร์ตเสียเท่าไร', icon: 'flame' },
-    { id: 'value', label: 'มูลค่าหุ้น', short: 'มูลค่า', th: 'มูลค่าเหมาะสม (จาก Qualtrim)', icon: 'finance' },
+    { id: 'dashboard', group: 'overview', label: 'Dashboard', short: 'ภาพรวม', th: 'ภาพรวมพอร์ต', icon: 'dashboard' },
+    { id: 'stocks', group: 'log', label: 'หุ้น', short: 'หุ้น', th: 'บัญชีรายไม้ · ต้นทุนเฉลี่ย', icon: 'coins' },
+    { id: 'trades', group: 'log', label: 'Options', short: 'Options', th: 'บันทึกเทรดออปชั่น', icon: 'trades' },
+    { id: 'plan', group: 'pre', label: 'เช็คก่อนเทรด', short: 'เช็ค', th: 'ขนาดไม้ + เช็กลิสต์ความเสี่ยง', icon: 'shield' },
+    { id: 'daily', group: 'overview', label: 'Daily NLV', short: 'NLV', th: 'NLV รายวัน', icon: 'daily' },
+    { id: 'summary', group: 'overview', label: 'สรุปผลเทรด', short: 'สรุป', th: 'ตามกลยุทธ์/ticker', icon: 'summary' },
+    { id: 'journal', group: 'log', label: 'บันทึกบทเรียน', short: 'บทเรียน', th: 'รีวิวไม้ที่ปิด + นิสัยการเทรด', icon: 'book' },
+    { id: 'watchlist', group: 'pre', label: 'Watchlist', short: 'จับตา', th: 'จับตา + แจ้งเตือน', icon: 'eye', pro: true },
+    { id: 'stress', group: 'pre', label: 'จำลองหุ้นลง', short: 'จำลอง', th: 'ถ้าหุ้นลงพร้อมกัน พอร์ตเสียเท่าไร', icon: 'flame' },
+    { id: 'value', group: 'pre', label: 'มูลค่าหุ้น', short: 'มูลค่า', th: 'มูลค่าเหมาะสม (จาก Qualtrim)', icon: 'finance' },
     // ซ่อนจากเมนูชั่วคราว (ธ.ค. 2026 เจ้าของไม่ค่อยได้ใช้) · หน้ายังเปิดได้ที่ #weekly · เปิดคืน = เอา // ออก
     // { id: 'weekly', label: 'Weekly', short: 'สัปดาห์', th: 'วิเคราะห์รายสัปดาห์ + LEAP', icon: 'weekly', pro: true },
-    { id: 'digest', label: 'Market Digest', short: 'Digest', th: 'สรุปเช้า + สรุปเย็น', icon: 'news' },
-    { id: 'ai', label: 'ถาม AI', short: 'AI', th: 'ออปชั่น + ข่าวหุ้น', icon: 'chat' },
+    { id: 'digest', group: 'news', label: 'Market Digest', short: 'Digest', th: 'สรุปเช้า + สรุปเย็น', icon: 'news' },
+    { id: 'ai', group: 'news', label: 'ถาม AI', short: 'AI', th: 'ออปชั่น + ข่าวหุ้น', icon: 'chat' },
   ];
   // นำเข้าเทรดจาก IBKR — ต่อท้าย "บันทึกบทเรียน" (ไม่ดันแท็บล่างบนมือถือ) · สิทธิ์จริงตรวจที่ Edge Function (IBKR_USER_ID) + RLS
-  const IBKR_NAV = { id: 'ibkr', label: 'นำเข้า IBKR', short: 'IBKR', th: 'ร่างเทรดรอยืนยัน', icon: 'download' };
+  const IBKR_NAV = { id: 'ibkr', group: 'log', label: 'นำเข้า IBKR', short: 'IBKR', th: 'ร่างเทรดรอยืนยัน', icon: 'download' };
   // ลิงก์ส่วนตัว (เปิดแท็บใหม่) — เก็บในตาราง Supabase `private_links` (RLS: อ่านได้เฉพาะเจ้าของแถว)
   // ไม่ใส่ URL ในโค้ด (repo เป็น public) · ไม่เก็บลง localStorage · โหลดไม่ได้/ไม่มีแถว = ไม่แสดงอะไร
   function usePrivateLinks() {
@@ -190,10 +190,19 @@
     }, []);
     return links;
   }
-  const MOBILE_TABS = 5;   // แท็บล่างบนมือถือ 5 ช่อง + ปุ่ม "อื่นๆ"
+  // กลุ่มเมนู (ธ.ค. 2026) — เรียงตามกลุ่ม มีหัวข้อกำกับทั้งเมนูซ้ายและ "อื่นๆ" บนมือถือ · ลิงก์ส่วนตัวต่อท้ายกลุ่มสุดท้าย
+  const NAV_GROUPS = [
+    { id: 'overview', label: '📊 ภาพรวม' },
+    { id: 'log', label: '📝 บันทึกเทรด' },
+    { id: 'pre', label: '🔍 ก่อนเทรด' },
+    { id: 'news', label: '📰 ข่าว & ความรู้' },
+  ];
+  const NAV_ORDER = ['dashboard', 'daily', 'summary', 'fund', 'trades', 'stocks', 'ibkr', 'journal', 'plan', 'watchlist', 'value', 'stress', 'digest', 'ai'];
+  const MOBILE_TAB_IDS = ['dashboard', 'trades', 'stocks', 'plan', 'daily'];   // แท็บล่างบนมือถือ 5 ช่อง + ปุ่ม "อื่นๆ"
+  const groupLabel = g => (NAV_GROUPS.find(x => x.id === g) || {}).label || '';
 
   // Partner Fund (กองหุ้นส่วน) — shows ONLY on the Dad&Mom account.
-  const FUND_NAV = { id: 'fund', label: 'หุ้นส่วน', short: 'หุ้นส่วน', th: 'กองกลาง · แบ่งกำไร', icon: 'wallet' };
+  const FUND_NAV = { id: 'fund', group: 'overview', label: 'หุ้นส่วน', short: 'หุ้นส่วน', th: 'กองกลาง · แบ่งกำไร', icon: 'wallet' };
   function isPartnerFundAccount(name) { return /dad|mom|singthong|สิงห์ทอง|พ่อ|แม่|ครอบครัว/i.test(String(name || '')); }
 
   // ---- Watchlist = owner-only (NOT part of the sellable product yet) ----
@@ -282,8 +291,9 @@
     const curPid = window.Store.getCurrentPortfolio();
     const isPartnerAcct = isPartnerFundAccount((window.Store.getPortfolios().find(p => p.id === curPid) || {}).name);
     let navItems = wlOwner ? NAV : NAV.filter(n => n.id !== 'watchlist');
-    { const k = navItems.findIndex(n => n.id === 'journal'); navItems = [...navItems.slice(0, k + 1), IBKR_NAV, ...navItems.slice(k + 1)]; }
+    navItems = [...navItems, IBKR_NAV];
     if (isPartnerAcct) navItems = [...navItems, FUND_NAV];
+    { const rank = id => { const k = NAV_ORDER.indexOf(id); return k < 0 ? 99 : k; }; navItems = navItems.slice().sort((a, b) => rank(a.id) - rank(b.id)); }
 
     useEffect(() => { const h = () => setRoute((location.hash || '').replace('#', '') || 'dashboard'); window.addEventListener('hashchange', h); return () => window.removeEventListener('hashchange', h); }, []);
     const go = (id) => { location.hash = id; setRoute(id); };
@@ -309,8 +319,8 @@
     const m = T.metrics(state.trades);
     const cur = navItems.find(n => n.id === baseRoute) || navItems[0];
     const pendingCount = window.pendingReviews ? window.pendingReviews(state.trades).length : 0;
-    const mTabs = navItems.slice(0, MOBILE_TABS);
-    const mMore = navItems.slice(MOBILE_TABS);
+    const mTabs = MOBILE_TAB_IDS.map(id => navItems.find(n => n.id === id)).filter(Boolean);
+    const mMore = navItems.filter(n => !MOBILE_TAB_IDS.includes(n.id));
 
     let Page = null;
     if (route === 'dashboard') Page = <window.DashboardPage variant={variant} />;
@@ -359,8 +369,10 @@
             </div>
           </a>
           <PortfolioSwitcher />
-          {navItems.map(n => (
-            <div key={n.id} className={'nav-item' + (baseRoute === n.id ? ' active' : '')} onClick={() => go(n.id)}>
+          {navItems.map((n, i) => (
+            <React.Fragment key={n.id}>
+            {(i === 0 || navItems[i - 1].group !== n.group) && <div className="nav-group">{groupLabel(n.group)}</div>}
+            <div className={'nav-item' + (baseRoute === n.id ? ' active' : '')} onClick={() => go(n.id)}>
               <Icon name={n.icon} size={18} className="nav-ic" />
               <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
                 <span>{n.label}</span>
@@ -373,6 +385,7 @@
               {n.id === 'watchlist' && <WatchNavBadge />}
               {n.id === 'digest' && window.DigestNavBadge && <window.DigestNavBadge />}
             </div>
+            </React.Fragment>
           ))}
           {extLinks.map(l => (
             <a key={l.id} className="nav-item" href={l.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>
@@ -448,8 +461,10 @@
           <div className="msheet-back" onClick={() => setMoreOpen(false)}>
             <div className="msheet" onClick={e => e.stopPropagation()}>
               <div className="msheet-h">เมนูอื่นๆ<button className="btn btn-ghost btn-sm icon-btn" onClick={() => setMoreOpen(false)}><Icon name="close" size={16} /></button></div>
-              {mMore.map(n => (
-                <div key={n.id} className={'msheet-row' + (baseRoute === n.id ? ' on' : '')} onClick={() => { go(n.id); setMoreOpen(false); }}>
+              {mMore.map((n, i) => (
+                <React.Fragment key={n.id}>
+                {(i === 0 || mMore[i - 1].group !== n.group) && <div className="msheet-group">{groupLabel(n.group)}</div>}
+                <div className={'msheet-row' + (baseRoute === n.id ? ' on' : '')} onClick={() => { go(n.id); setMoreOpen(false); }}>
                   <Icon name={n.icon} size={19} />
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ fontSize: 14.5, fontWeight: 600 }}>{n.label}</div>
@@ -459,6 +474,7 @@
                   {n.id === 'digest' && window.DigestNavBadge && <window.DigestNavBadge />}
                   {n.pro && !window.IS_PRO && <span className="pro-badge">PRO</span>}
                 </div>
+                </React.Fragment>
               ))}
               {extLinks.map(l => (
                 <a key={l.id} className="msheet-row" href={l.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit' }} onClick={() => setMoreOpen(false)}>

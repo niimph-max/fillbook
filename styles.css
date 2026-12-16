@@ -100,6 +100,7 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
   border-right: 1px solid var(--border-soft);
   background: linear-gradient(180deg, var(--surface) 0%, rgba(17,21,29,0.6) 100%);
   display: flex; flex-direction: column; padding: 20px 14px; gap: 4px; z-index: 30;
+  overflow-y: auto;   /* เมนูแบ่งกลุ่มยาวขึ้น — จอเตี้ยเลื่อนได้ */
 }
 .brand { display: flex; align-items: center; gap: 11px; padding: 4px 8px 18px; }
 a.brand { color: inherit; text-decoration: none; border-radius: 10px; transition: opacity .15s; }
@@ -160,6 +161,7 @@ a.brand:hover { opacity: .8; }
   border: 1px solid transparent; transition: background .14s, color .14s; user-select: none;
 }
 .nav-item:hover { background: var(--surface-2); color: var(--text); }
+.nav-group { font-size: 11px; font-weight: 600; letter-spacing: .3px; color: var(--text-faint); padding: 10px 12px 2px; }
 .nav-item span { white-space: nowrap; }
 .nav-item > div { min-width: 0; flex: 1; }
 .nav-item.active { background: var(--accent-soft); color: var(--text); border-color: var(--accent-line); }
@@ -699,6 +701,7 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.5; }
 .msheet{width:100%;background:var(--surface);border-radius:18px 18px 0 0;border-top:1px solid var(--border);padding:8px 10px calc(16px + env(safe-area-inset-bottom));animation:msUp .22s ease}
 @keyframes msUp{from{transform:translateY(30px);opacity:.5}}
 .msheet-h{display:flex;align-items:center;justify-content:space-between;padding:8px 8px 10px;font-size:13px;font-weight:700;color:var(--text-dim)}
+.msheet-group{font-size:11.5px;font-weight:600;color:var(--text-faint);padding:12px 10px 2px}
 .msheet-row{display:flex;align-items:center;gap:12px;padding:12px 10px;border-radius:11px;cursor:pointer;color:var(--text)}
 .msheet-row:active,.msheet-row.on{background:var(--accent-soft);color:var(--accent-2)}
 @media (max-width:1100px){.plan-grid{grid-template-columns:1fr}}
