@@ -191,14 +191,14 @@
     return links;
   }
   // กลุ่มเมนู (ธ.ค. 2026) — เรียงตามกลุ่ม มีหัวข้อกำกับทั้งเมนูซ้ายและ "อื่นๆ" บนมือถือ · ลิงก์ส่วนตัวต่อท้ายกลุ่มสุดท้าย
+  // แถบล่างมือถือ = 4 กลุ่มนี้ (กดแล้วเลือกหน้าย่อยในแผ่นที่เด้งขึ้น) · tab/icon = ข้อความ+ไอคอนบนแถบล่าง
   const NAV_GROUPS = [
-    { id: 'overview', label: '📊 ภาพรวม' },
-    { id: 'log', label: '📝 บันทึกเทรด' },
-    { id: 'pre', label: '🔍 ก่อนเทรด' },
-    { id: 'news', label: '📰 ข่าว & ความรู้' },
+    { id: 'overview', label: '📊 ภาพรวม', tab: 'ภาพรวม', icon: 'dashboard' },
+    { id: 'log', label: '📝 บันทึกเทรด', tab: 'บันทึกเทรด', icon: 'trades' },
+    { id: 'pre', label: '🔍 ก่อนเทรด', tab: 'ก่อนเทรด', icon: 'shield' },
+    { id: 'news', label: '📰 ข่าว & ความรู้', tab: 'ข่าว & ความรู้', icon: 'news' },
   ];
   const NAV_ORDER = ['dashboard', 'daily', 'summary', 'fund', 'trades', 'stocks', 'ibkr', 'journal', 'plan', 'watchlist', 'value', 'stress', 'digest', 'ai'];
-  const MOBILE_TAB_IDS = ['dashboard', 'trades', 'stocks', 'plan', 'daily'];   // แท็บล่างบนมือถือ 5 ช่อง + ปุ่ม "อื่นๆ"
   const groupLabel = g => (NAV_GROUPS.find(x => x.id === g) || {}).label || '';
 
   // Partner Fund (กองหุ้นส่วน) — shows ONLY on the Dad&Mom account.
@@ -319,8 +319,9 @@
     const m = T.metrics(state.trades);
     const cur = navItems.find(n => n.id === baseRoute) || navItems[0];
     const pendingCount = window.pendingReviews ? window.pendingReviews(state.trades).length : 0;
-    const mTabs = MOBILE_TAB_IDS.map(id => navItems.find(n => n.id === id)).filter(Boolean);
-    const mMore = navItems.filter(n => !MOBILE_TAB_IDS.includes(n.id));
+    const mGroups = NAV_GROUPS.filter(g => navItems.some(n => n.group === g.id));
+    const mSheet = moreOpen ? navItems.filter(n => n.group === moreOpen) : [];
+    const mGroupDot = gid => (gid === 'log' && pendingCount > 0) || (gid === 'news' && navItems.some(n => n.id === 'digest') && window.hasUnreadDigest && window.hasUnreadDigest());
 
     let Page = null;
     if (route === 'dashboard') Page = <window.DashboardPage variant={variant} />;
@@ -443,27 +444,20 @@
 
         {/* mobile bottom nav */}
         <nav className="mobile-nav">
-          {mTabs.map(n => (
-            <div key={n.id} className={'mnav-item' + (baseRoute === n.id ? ' active' : '')} onClick={() => go(n.id)}>
-              <Icon name={n.icon} size={21} className="nav-ic" />
-              <span>{n.label}</span>
+          {mGroups.map(g => (
+            <div key={g.id} className={'mnav-item' + (cur && cur.group === g.id ? ' active' : '')} onClick={() => setMoreOpen(g.id)}>
+              <Icon name={g.icon} size={21} className="nav-ic" />
+              <span>{g.tab}</span>
+              {mGroupDot(g.id) && <span className="mnav-dot" />}
             </div>
           ))}
-          {!!mMore.length && (
-            <div className={'mnav-item' + (mMore.some(n => n.id === baseRoute) ? ' active' : '')} onClick={() => setMoreOpen(true)}>
-              <Icon name="more" size={21} className="nav-ic" />
-              <span>อื่นๆ</span>
-              {(pendingCount > 0 || (mMore.some(n => n.id === 'digest') && window.hasUnreadDigest && window.hasUnreadDigest())) && <span className="mnav-dot" />}
-            </div>
-          )}
         </nav>
         {moreOpen && (
           <div className="msheet-back" onClick={() => setMoreOpen(false)}>
             <div className="msheet" onClick={e => e.stopPropagation()}>
-              <div className="msheet-h">เมนูอื่นๆ<button className="btn btn-ghost btn-sm icon-btn" onClick={() => setMoreOpen(false)}><Icon name="close" size={16} /></button></div>
-              {mMore.map((n, i) => (
+              <div className="msheet-h">{groupLabel(moreOpen)}<button className="btn btn-ghost btn-sm icon-btn" onClick={() => setMoreOpen(false)}><Icon name="close" size={16} /></button></div>
+              {mSheet.map(n => (
                 <React.Fragment key={n.id}>
-                {(i === 0 || mMore[i - 1].group !== n.group) && <div className="msheet-group">{groupLabel(n.group)}</div>}
                 <div className={'msheet-row' + (baseRoute === n.id ? ' on' : '')} onClick={() => { go(n.id); setMoreOpen(false); }}>
                   <Icon name={n.icon} size={19} />
                   <div style={{ minWidth: 0, flex: 1 }}>
@@ -476,7 +470,7 @@
                 </div>
                 </React.Fragment>
               ))}
-              {extLinks.map(l => (
+              {moreOpen === 'news' && extLinks.map(l => (
                 <a key={l.id} className="msheet-row" href={l.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none', color: 'inherit' }} onClick={() => setMoreOpen(false)}>
                   <Icon name="layers" size={19} />
                   <div style={{ minWidth: 0, flex: 1 }}>
