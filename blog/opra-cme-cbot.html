@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OPRA, CME, CBOT คืออะไร — ราคาบนจอเรามาจากไหน | Fillbook Blog</title>
+<meta name="description" content="ได้อีเมลจากโบรกว่า CME &amp; CBOT data จะเปลี่ยน แล้วงงว่าเกี่ยวอะไรกับเรา? รู้จัก OPRA, CME Group, CBOT (≠ Cboe) และ market data 3 แบบใน IBKR อ่าน 2 นาทีรู้เลยว่าต้องใช้ข้อมูลไหน">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://fillbookapp.com/blog/opra-cme-cbot.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Fillbook">
+<meta property="og:locale" content="th_TH">
+<meta property="article:published_time" content="2026-12-19">
+<meta property="og:url" content="https://fillbookapp.com/blog/opra-cme-cbot.html">
+<meta property="og:title" content="OPRA, CME, CBOT คืออะไร — ราคาบนจอเรามาจากไหน">
+<meta property="og:description" content="ได้อีเมลจากโบรกว่า CME &amp; CBOT data จะเปลี่ยน แล้วงงว่าเกี่ยวอะไรกับเรา? รู้จัก OPRA, CME Group, CBOT (≠ Cboe) และ market data 3 แบบใน IBKR อ่าน 2 นาทีรู้เลยว่าต้องใช้ข้อมูลไหน">
+<meta property="og:image" content="https://fillbookapp.com/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="OPRA, CME, CBOT คืออะไร — ราคาบนจอเรามาจากไหน">
+<meta name="twitter:description" content="ได้อีเมลจากโบรกว่า CME &amp; CBOT data จะเปลี่ยน แล้วงงว่าเกี่ยวอะไรกับเรา? รู้จัก OPRA, CME Group, CBOT (≠ Cboe) และ market data 3 แบบใน IBKR อ่าน 2 นาทีรู้เลยว่าต้องใช้ข้อมูลไหน">
+<meta name="twitter:image" content="https://fillbookapp.com/og-image.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"OPRA, CME, CBOT คืออะไร — ราคาบนจอเรามาจากไหน","description":"ได้อีเมลจากโบรกว่า CME & CBOT data จะเปลี่ยน แล้วงงว่าเกี่ยวอะไรกับเรา? รู้จัก OPRA, CME Group, CBOT (≠ Cboe) และ market data 3 แบบใน IBKR อ่าน 2 นาทีรู้เลยว่าต้องใช้ข้อมูลไหน","datePublished":"2026-12-19","inLanguage":"th","mainEntityOfPage":"https://fillbookapp.com/blog/opra-cme-cbot.html","author":{"@type":"Organization","name":"Fillbook"},"publisher":{"@type":"Organization","name":"Fillbook","logo":{"@type":"ImageObject","url":"https://fillbookapp.com/icon-512.png"}},"image":"https://fillbookapp.com/og-image.png"}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+--accent: #3b82f6; --accent-2: #60a5fa;
+--accent-soft: rgba(59,130,246,0.14); --accent-line: rgba(59,130,246,0.42); --accent-glow: rgba(59,130,246,0.55);
+--pos: #26a269; --pos-bright: #3fd07f; --pos-soft: rgba(38,162,105,0.14);
+--neg-bright: #ff6166; --neg-soft: rgba(229,72,77,0.13);
+--warn: #d8a229; --warn-soft: rgba(216,162,41,0.13);
+--bg: #080b11; --surface: #11151d; --surface-2: #161b25; --surface-3: #1d2430;
+--border: #232b39; --border-soft: #1a212c;
+--text: #e8ecf3; --text-dim: #97a2b3; --text-faint: #5e6a7d;
+--font-sans: 'IBM Plex Sans Thai','IBM Plex Sans',system-ui,sans-serif;
+--font-mono: 'IBM Plex Mono','SF Mono',ui-monospace,monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body { font-family: var(--font-sans); background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; line-height: 1.75; }
+a { color: var(--accent-2); text-decoration: none; }
+.wrap { max-width: 720px; margin: 0 auto; padding: 0 24px 80px; }
+
+.top { position: relative; padding: 48px 0 8px; overflow: hidden; }
+.top .grid-bg { position: absolute; inset: 0; pointer-events: none; opacity: .5;
+background-image: linear-gradient(var(--border-soft) 1px, transparent 1px), linear-gradient(90deg, var(--border-soft) 1px, transparent 1px);
+background-size: 48px 48px; -webkit-mask: radial-gradient(560px 280px at 50% 0%, #000 0%, transparent 75%); mask: radial-gradient(560px 280px at 50% 0%, #000 0%, transparent 75%); }
+.crumb { position: relative; font-size: 13.5px; color: var(--text-faint); }
+.crumb a { color: var(--text-dim); font-weight: 500; }
+.crumb a:hover { color: var(--text); }
+.meta { position: relative; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 22px; }
+.badge { font-size: 11.5px; font-weight: 600; letter-spacing: .3px; padding: 3px 10px; border-radius: 99px; color: var(--accent-2); background: var(--accent-soft); border: 1px solid var(--accent-line); }
+.date { font-family: var(--font-mono); font-size: 12.5px; color: var(--text-faint); }
+h1 { position: relative; font-size: clamp(26px, 4.6vw, 38px); letter-spacing: -.6px; line-height: 1.3; margin: 14px 0 0; font-weight: 700; }
+.standfirst { position: relative; color: var(--text-dim); font-size: 17px; margin-top: 14px; }
+
+article { margin-top: 36px; }
+article h2 { font-size: 21px; letter-spacing: -.3px; margin: 38px 0 12px; font-weight: 700; }
+article p { margin: 0 0 18px; font-size: 16px; color: var(--text); }
+article p.dim { color: var(--text-dim); }
+b { font-weight: 600; }
+
+.callout { display: flex; gap: 12px; padding: 16px 18px; border-radius: 14px; margin: 28px 0 24px; font-size: 16px; line-height: 1.8; }
+.callout.idea { background: var(--accent-soft); border: 1px solid var(--accent-line); }
+.callout.warn { background: var(--warn-soft); border: 1px solid rgba(216,162,41,.4); }
+.callout.key { background: var(--pos-soft); border: 1px solid rgba(38,162,105,.4); }
+.callout .ico { flex: none; font-size: 18px; line-height: 1.6; }
+
+.example { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px 24px; margin: 24px 0; }
+.example .ttl { font-size: 13px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase; color: var(--accent-2); margin-bottom: 12px; }
+.example ul { margin: 0; padding-left: 20px; color: var(--text-dim); font-size: 15px; }
+.example li { margin-bottom: 8px; }
+.example li:last-child { margin-bottom: 0; }
+.example .num { font-family: var(--font-mono); color: var(--text); }
+.pos-t { color: var(--pos-bright); font-weight: 600; }
+.neg-t { color: var(--neg-bright); font-weight: 600; }
+
+.src { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--border-soft); font-size: 13.5px; color: var(--text-faint); }
+.disclaimer { color: var(--text-faint); font-size: 12.5px; margin-top: 14px; line-height: 1.7; }
+.nav-bottom { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 32px; }
+.btn { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14.5px; padding: 11px 20px; border-radius: 11px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); }
+.btn:hover { border-color: var(--accent-line); }
+
+/* แผนที่แหล่งข้อมูล */
+.feed { display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin:20px 0 8px; }
+.feed .box { background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:16px 18px; }
+.feed .box.opra { border-color:var(--accent-line); }
+.feed .box.cme { border-color:rgba(216,162,41,.42); }
+.feed .k { font-family:var(--font-mono); font-size:13px; font-weight:600; letter-spacing:.4px; }
+.feed .opra .k { color:var(--accent-2); }
+.feed .cme .k { color:var(--warn); }
+.feed .t { font-size:15px; font-weight:600; margin:4px 0 6px; line-height:1.5; }
+.feed .d { font-size:14px; color:var(--text-dim); line-height:1.65; }
+.chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.chip { font-family:var(--font-mono); font-size:12.5px; padding:2px 9px; border-radius:7px; background:var(--surface-2); border:1px solid var(--border); color:var(--text); }
+
+.xlist { border:1px solid var(--border); background:var(--surface); border-radius:16px; padding:2px 22px; margin:16px 0 8px; }
+.xlist .row { display:flex; gap:14px; padding:16px 0; border-bottom:1px solid var(--border); }
+.xlist .row:last-child { border-bottom:0; }
+.xlist .tag { flex:none; min-width:76px; height:30px; padding:0 10px; border-radius:9px; display:grid; place-items:center; font-family:var(--font-mono); font-weight:600; font-size:13.5px; color:var(--warn); background:var(--warn-soft); border:1px solid rgba(216,162,41,.4); margin-top:1px; }
+.xlist.blue .tag { color:var(--accent-2); background:var(--accent-soft); border-color:var(--accent-line); }
+.xlist h3 { margin:0 0 4px; font-size:16.5px; font-weight:700; letter-spacing:-.2px; line-height:1.5; }
+.xlist p { margin:0; font-size:15.5px; line-height:1.75; color:var(--text-dim); }
+.xlist p b { color:var(--text); }
+
+.pick { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:18px 0 8px; }
+.pick .c { border-radius:14px; padding:16px 18px; border:1px solid var(--border); background:var(--surface); }
+.pick .q { font-size:14px; color:var(--text-dim); margin-bottom:6px; }
+.pick .a { font-size:16px; font-weight:700; line-height:1.5; }
+.pick .c.a1 { border-color:rgba(38,162,105,.4); }
+.pick .c.a1 .a { color:var(--pos-bright); }
+.pick .c.a2 { border-color:rgba(216,162,41,.42); }
+.pick .c.a2 .a { color:var(--warn); }
+@media (max-width: 560px) {
+  .feed, .pick { grid-template-columns:1fr; }
+  .xlist { padding:2px 16px; }
+  .xlist .row { flex-direction:column; gap:8px; }
+  .xlist .tag { align-self:flex-start; }
+}
+article hr { border: 0; border-top: 1px solid var(--border-soft); margin: 34px 0; }
+</style>
+</head>
+<body>
+
+<header class="top">
+<div class="grid-bg"></div>
+<div class="wrap" style="padding-bottom:0;">
+<nav class="crumb"><a href="../index.html">Fillbook</a> · <a href="../blog.html">Blog</a></nav>
+<div class="meta">
+<span class="badge">Concept</span>
+<span class="date">19 ธันวาคม 2026</span>
+</div>
+<h1>OPRA, CME, CBOT คืออะไร</h1>
+<p class="standfirst">ได้อีเมลจากโบรกว่า "CME &amp; CBOT data จะเปลี่ยน…" แล้วงงไหมว่าเกี่ยวอะไรกับเรา? คนเทรดออปชั่นหุ้น US ส่วนใหญ่ไม่ต้องตกใจ อ่าน 2 นาทีรู้เลยว่าราคาบนจอเรามาจากไหน</p>
+</div>
+</header>
+
+<main class="wrap">
+<article>
+
+<h2>📺 ราคาบนจอ ไม่ได้มาจากโบรก</h2>
+<p>ราคาที่เห็นใน IBKR หรือแอปไหนก็ตาม โบรก <b>"ซื้อ"</b> มาจากตลาดอีกที (market data) แต่ละตลาดขายข้อมูลของตัวเอง เหมือนช่องทีวีที่ต้องสมัครแยกแพ็กเกจ</p>
+
+<div class="feed">
+<div class="box opra"><div class="k">OPRA</div><div class="t">ออปชั่นหุ้น &amp; ETF</div><div class="d">รวมราคาจากตลาดออปชั่นในอเมริกาเกือบ 20 แห่ง</div><div class="chips"><span class="chip">SPY</span><span class="chip">QQQ</span><span class="chip">NVDA</span><span class="chip">AVGO</span></div></div>
+<div class="box cme"><div class="k">CME GROUP</div><div class="t">Futures &amp; options on futures</div><div class="d">CME · CBOT · NYMEX · COMEX</div><div class="chips"><span class="chip">/ES</span><span class="chip">/NQ</span><span class="chip">/GC</span><span class="chip">/CL</span></div></div>
+</div>
+
+<h2>📊 OPRA = ศูนย์รวมราคาออปชั่นหุ้นและ ETF</h2>
+<p><b>OPRA</b> (Options Price Reporting Authority) ไม่ใช่ตลาด แต่เป็น <b>"ตัวกลางรวมข้อมูล"</b> จากตลาดออปชั่นในอเมริกาเกือบ 20 แห่ง เช่น Cboe, Nasdaq PHLX, NYSE Arca, MIAX มารวมเป็นฟีดเดียว ทั้งราคาซื้อขายล่าสุด bid/ask และ open interest</p>
+
+<div class="callout idea">
+<span class="ico">✈️</span>
+<div>เปรียบง่ายๆ OPRA เหมือน<b>เว็บเทียบราคาตั๋วเครื่องบิน</b> รวมทุกสายการบินไว้หน้าเดียว</div>
+</div>
+
+<p>👉 ออปชั่น SPY, QQQ, NVDA, AVGO ที่เราเทรดกัน ดูราคาผ่าน OPRA ทั้งหมด</p>
+
+<h2>🏛️ CME Group = อาณาจักร futures</h2>
+<p>CME Group เป็นเจ้าของ 4 ตลาด</p>
+<div class="xlist">
+<div class="row"><span class="tag">CME</span><div><p>futures ดัชนีอย่าง <b>ES</b> (S&amp;P 500), <b>NQ</b> (Nasdaq-100), ค่าเงิน, ดอกเบี้ย</p></div></div>
+<div class="row"><span class="tag">CBOT</span><div><p>ตลาดเก่าแก่ตั้งแต่ปี 1848 เด่นเรื่องข้าวโพด ถั่วเหลือง ข้าวสาลี futures พันธบัตรรัฐบาลสหรัฐ และ Dow futures</p></div></div>
+<div class="row"><span class="tag">NYMEX</span><div><p>น้ำมัน ก๊าซธรรมชาติ</p></div></div>
+<div class="row"><span class="tag">COMEX</span><div><p>ทอง เงิน ทองแดง</p></div></div>
+</div>
+
+<div class="callout warn">
+<span class="ico">⚠️</span>
+<div><b>จุดที่คนสับสนบ่อย: CBOT ≠ Cboe</b><br>Cboe คือตลาดออปชั่นหุ้น (บ้านของ SPX options และ VIX) ส่วน CBOT คือตลาด futures ในเครือ CME ชื่อคล้ายกันแต่คนละบริษัทเลย</div>
+</div>
+
+<h2>🔎 แล้วเราต้องใช้ข้อมูลไหน?</h2>
+<div class="pick">
+<div class="c a1"><div class="q">เทรดแค่ออปชั่นหุ้น/ETF</div><div class="a">OPRA + ข้อมูลหุ้นตัวแม่ก็พอ</div></div>
+<div class="c a2"><div class="q">เล่น futures หรือ options on futures เช่น /ES, /GC</div><div class="a">ต้องใช้ข้อมูลจาก CME Group</div></div>
+</div>
+
+<p style="margin-top:26px;">ส่วนใน IBKR ข้อมูลมี 3 แบบ</p>
+<div class="xlist blue">
+<div class="row"><span class="tag">Streaming</span><div><h3>Real-time</h3><p>สมัครรายเดือน ราคาขยับสดตลอด</p></div></div>
+<div class="row"><span class="tag">Snapshot</span><div><h3>ขอดูทีละครั้ง</h3><p>ขอดูราคาสดทีละครั้ง จ่ายเป็นครั้ง เหมาะกับคนเทรดนานๆ ที</p></div></div>
+<div class="row"><span class="tag">Delayed</span><div><h3>ฟรี</h3><p>ฟรี แต่ช้ากว่าจริงหลายนาที</p></div></div>
+</div>
+
+<div class="example">
+<div class="ttl">ข่าวล่าสุด</div>
+<p style="margin:0; font-size:15.5px; color:var(--text-dim); line-height:1.8;">CME Group เลิกขายข้อมูลแบบรายครั้ง (per quote) โบรกอย่าง IBKR เลยจะปิด <b style="color:var(--text);">snapshot ของ CME/CBOT</b> หลังสิ้นปี 2026 ใครเทรดแค่ออปชั่นหุ้นจึง<span class="pos-t">ไม่กระทบอะไร</span></p>
+</div>
+
+<div class="callout key">
+<span class="ico">💡</span>
+<div><b>Take-away:</b> ก่อนสมัคร market data ดูก่อนว่าเราเทรดสินค้าอะไร จะได้ไม่จ่ายค่าข้อมูลที่ไม่ได้ใช้</div>
+</div>
+
+<style>
+.share { display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-top:36px; padding-top:22px; border-top:1px solid var(--border-soft); }
+.share-label { font-size:13.5px; font-weight:600; color:var(--text-dim); }
+.share-btns { display:flex; gap:10px; flex-wrap:wrap; }
+.sh { display:inline-flex; align-items:center; justify-content:center; gap:8px; height:40px; width:40px; border-radius:10px; background:var(--surface-2); border:1px solid var(--border); color:var(--text-dim); cursor:pointer; transition:all .14s; font-family:var(--font-sans); font-size:13.5px; font-weight:600; padding:0; text-decoration:none; }
+.sh:hover { border-color:var(--accent-line); color:var(--text); background:var(--surface-3); }
+.sh svg { width:18px; height:18px; }
+.sh-cp { width:auto; padding:0 15px; }
+.sh-cp.done { color:var(--pos-bright); border-color:rgba(38,162,105,.4); }
+</style>
+<div class="share">
+<span class="share-label">แชร์บทความนี้</span>
+<div class="share-btns">
+<a class="sh" data-share="fb" target="_blank" rel="noopener" aria-label="แชร์ไป Facebook"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M24 12.07C24 5.4 18.63 0 12 0S0 5.4 0 12.07C0 18.1 4.39 23.1 10.13 24v-8.44H7.08v-3.49h3.05V9.41c0-3.02 1.79-4.69 4.53-4.69 1.31 0 2.69.24 2.69.24v2.97h-1.52c-1.49 0-1.96.93-1.96 1.89v2.25h3.33l-.53 3.49h-2.8V24C19.61 23.1 24 18.1 24 12.07z"/></svg></a>
+<a class="sh" data-share="x" target="_blank" rel="noopener" aria-label="แชร์ไป X"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></a>
+<a class="sh" data-share="th" target="_blank" rel="noopener" aria-label="แชร์ไป Threads"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.186 24h-.007c-3.581-.024-6.334-1.205-8.184-3.509C2.35 18.44 1.5 15.586 1.472 12.01v-.017c.03-3.579.879-6.43 2.525-8.482C5.845 1.205 8.6.024 12.18 0h.014c2.746.02 5.043.725 6.826 2.098 1.677 1.29 2.858 3.13 3.509 5.467l-2.04.569c-1.104-3.96-3.898-5.984-8.304-6.015-2.91.022-5.11.936-6.54 2.717C4.307 6.504 3.616 8.914 3.589 12c.027 3.086.718 5.496 2.056 7.164 1.43 1.783 3.631 2.698 6.54 2.717 2.623-.02 4.358-.631 5.8-2.045 1.647-1.613 1.618-3.593 1.09-4.798-.31-.71-.873-1.3-1.634-1.75-.192 1.352-.622 2.446-1.284 3.272-.886 1.102-2.14 1.704-3.73 1.79-1.202.065-2.361-.218-3.259-.801-1.063-.689-1.685-1.74-1.752-2.964-.065-1.19.408-2.285 1.33-3.082.88-.76 2.119-1.207 3.583-1.291a13.853 13.853 0 0 1 3.02.142c-.126-.742-.375-1.332-.75-1.757-.513-.586-1.308-.883-2.359-.89h-.029c-.844 0-1.992.232-2.721 1.32L7.734 7.847c.98-1.454 2.568-2.256 4.478-2.256h.044c3.194.02 5.097 1.975 5.287 5.388.108.046.216.094.321.142 1.49.7 2.58 1.761 3.154 3.07.797 1.82.871 4.79-1.548 7.158-1.85 1.81-4.094 2.628-7.277 2.65Z"/></svg></a>
+<button class="sh sh-cp" data-share="copy" aria-label="คัดลอกลิงก์"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3.9 12a5 5 0 0 1 5-5h3v2h-3a3 3 0 0 0 0 6h3v2h-3a5 5 0 0 1-5-5zm6-1h4v2h-4v-2zm7-4h-3v2h3a3 3 0 0 1 0 6h-3v2h3a5 5 0 0 0 0-10z"/></svg><span class="cp-txt">คัดลอกลิงก์</span></button>
+</div>
+</div>
+
+<div class="src">
+แหล่งที่ใช้: opraplan.com · cmegroup.com (หน้า CME และ CBOT) · IBKR FAQ เรื่อง Snapshot Market Data<br>
+เผยแพร่ 19 ธ.ค. 2026
+<p class="disclaimer">เนื้อหาเพื่อการศึกษา ไม่ใช่คำแนะนำการลงทุน · การเทรดออปชั่นมีความเสี่ยงสูง ผู้ลงทุนควรศึกษาและประเมินความเสี่ยงที่ตัวเองรับได้ก่อนตัดสินใจ</p>
+</div>
+
+<a href="../digest.html" style="display:block; text-decoration:none; margin-top:32px; background:linear-gradient(160deg, var(--surface-2), var(--surface)); border:1px solid var(--accent-line); border-radius:16px; padding:24px 26px;">
+<div style="font-size:12.5px; font-weight:600; letter-spacing:.5px; text-transform:uppercase; color:var(--accent-2);">Market Digest</div>
+<div style="font-size:18px; font-weight:700; color:var(--text); margin:8px 0 6px; letter-spacing:-.3px;">สรุปตลาดออปชั่นอเมริกา ภาษาไทย ทุกเช้า</div>
+<p style="margin:0 0 14px; font-size:14.5px; color:var(--text-dim); line-height:1.6;">ภาพรวมตลาด ความเคลื่อนไหวของ IV และ Options flow ที่น่าสนใจ อ่านจบในไม่กี่นาที — อัปเดตทุกเช้าวันทำการ อ่านฟรี</p>
+<span style="display:inline-flex; align-items:center; gap:8px; font-weight:600; font-size:14.5px; padding:11px 20px; border-radius:11px; background:linear-gradient(180deg, var(--accent-2), var(--accent)); color:#fff;">อ่าน Market Digest วันนี้ →</span>
+</a>
+
+<div class="nav-bottom">
+<a class="btn" href="../blog.html">← บทความทั้งหมด</a>
+<a class="btn" href="iv-crush.html">อ่านต่อ: รู้จัก IV crush →</a>
+</div>
+
+</article>
+</main>
+
+<script>
+(function(){var url=location.href.split('#')[0];var m=document.querySelector('meta[property="og:title"]');var title=(m&&m.content)||document.title;var e=encodeURIComponent;var map={fb:'https://www.facebook.com/sharer/sharer.php?u='+e(url),x:'https://twitter.com/intent/tweet?text='+e(title)+'&url='+e(url),th:'https://www.threads.net/intent/post?text='+e(title+' '+url)};document.querySelectorAll('[data-share]').forEach(function(el){var k=el.getAttribute('data-share');if(map[k])el.href=map[k];if(k==='copy'){el.addEventListener('click',function(){navigator.clipboard.writeText(url).then(function(){el.classList.add('done');var t=el.querySelector('.cp-txt');var o=t?t.textContent:'';if(t)t.textContent='คัดลอกแล้ว!';setTimeout(function(){el.classList.remove('done');if(t)t.textContent=o;},1800);});});}});})();
+</script>
+</body>
+</html>
