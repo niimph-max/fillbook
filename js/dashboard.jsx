@@ -34,7 +34,7 @@
       const stocks = state.stocks || [];
       const portfolio = state.portfolio || { totalDeposit: 67000, cash: 38900 };
       const totalPortfolio = lastNLV;
-      const totalDeposit = portfolio.totalDeposit != null ? portfolio.totalDeposit : (portfolio.baseDeposit != null ? portfolio.baseDeposit : 67000);
+      const totalDeposit = window.investedOf(portfolio, daily).total;
       const totalReturn = totalPortfolio - totalDeposit;
       const totalReturnPct = totalDeposit ? totalReturn / totalDeposit : 0;
       // recent NLV momentum

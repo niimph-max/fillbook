@@ -158,7 +158,8 @@
     const portfolio = state.portfolio || { totalDeposit: 67000, cash: 38900 };
     const daily = state.daily.slice().filter(d => d && d.date).sort((a, b) => a.date.localeCompare(b.date));
     const lastNLV = daily.length ? daily[daily.length - 1].nlv : 0;
-    const totalDeposit = portfolio.totalDeposit != null ? portfolio.totalDeposit : (portfolio.baseDeposit != null ? portfolio.baseDeposit : 67000);
+    const inv = window.investedOf(portfolio, daily);
+    const totalDeposit = inv.total;
 
     const psum = T.positionsSummary(state.positions || []);
     const totalUPL = psum.unreal;
@@ -169,7 +170,7 @@
     const twr = T.cumulativeTWR(daily);
 
     const [editing, setEditing] = useState(false);
-    const [depInput, setDepInput] = useState(totalDeposit);
+    const [depInput, setDepInput] = useState(inv.start);
     const [goalInput, setGoalInput] = useState(window.currentGoal());
     const [startInput, setStartInput] = useState(window.currentMissionStart());
     const [curInput, setCurInput] = useState(portfolio.currency || 'USD');
@@ -191,11 +192,11 @@
           <Icon name="wallet" size={16} style={{ color: 'var(--accent-2)' }} />
           <div className="card-title">ภาพรวมบัญชี <span className="th">Account Overview</span></div>
           <div className="card-actions">
-            <button className="btn btn-sm btn-ghost" onClick={() => { setDepInput(totalDeposit); setGoalInput(window.currentGoal()); setStartInput(window.currentMissionStart()); setCurInput(portfolio.currency || 'USD'); setEditing(true); }}><Icon name="edit" size={14} />ตั้งค่าบัญชี</button>
+            <button className="btn btn-sm btn-ghost" onClick={() => { setDepInput(inv.start); setGoalInput(window.currentGoal()); setStartInput(window.currentMissionStart()); setCurInput(portfolio.currency || 'USD'); setEditing(true); }}><Icon name="edit" size={14} />ตั้งค่าบัญชี</button>
           </div>
         </div>
         <div style={{ display: 'flex', gap: 28, flexWrap: 'wrap', marginBottom: 16 }}>
-          {stat('เงินลงทุนรวม', T.fmtMoney(totalDeposit), 'บวกอัตโนมัติเมื่อฝากใน Daily NLV')}
+          {stat('เงินลงทุนรวม', T.fmtMoney(totalDeposit), <>ตั้งต้น {T.fmtMoney(inv.start)}{inv.dep ? <> · ฝาก +{T.fmtMoney(inv.dep)}</> : null}{inv.wd ? <> · ถอน −{T.fmtMoney(inv.wd)}</> : null}<br />รวมจากช่องฝาก/ถอนใน Daily NLV</>)}
           {stat('NLV ล่าสุด', T.fmtMoney(lastNLV), 'หุ้น + Cash + Options รวมแล้ว')}
           {stat('ผลตอบแทนรวม', T.fmtMoneyP(totalReturn), T.fmtPctP(totalReturnPct, 2), totalReturn >= 0 ? 'pos' : 'neg')}
         </div>
@@ -238,8 +239,12 @@
                     </div>
                   </Field>
                   <div className="divider" />
-                  <Field label="เงินลงทุนรวม (Total Deposit)" hint={curInput === 'THB' ? '฿' : '$'}><NumInput value={depInput} onChange={setDepInput} placeholder="100000" /></Field>
-                  <div className="faint" style={{ fontSize: 12 }}>บวกอัตโนมัติเมื่อกรอกเงินฝากใน Daily NLV ครั้งต่อไป</div>
+                  <Field label="เงินตั้งต้น (ก่อนรายการฝาก/ถอนในตาราง Daily NLV)" hint={curInput === 'THB' ? '฿' : '$'}><NumInput value={depInput} onChange={setDepInput} placeholder="0" /></Field>
+                  <div className="faint" style={{ fontSize: 12, lineHeight: 1.6 }}>
+                    เงินลงทุนรวม = เงินตั้งต้น + ฝาก − ถอน (รวมจากตาราง Daily NLV {inv.n} รายการ: ฝาก +{T.fmtMoney(inv.dep)} · ถอน −{T.fmtMoney(inv.wd)})<br />
+                    = <b>{T.fmtMoney((+depInput || 0) + inv.dep - inv.wd)}</b>
+                    {!inv.hasStart && <><br />ยังไม่เคยตั้งเงินตั้งต้น — ตัวเลขนี้คำนวณย้อนจากยอดเดิม ตรวจแล้วกดบันทึก</>}
+                  </div>
                   <div className="divider" />
                   <Field label="เป้าหมาย · Road to (มูลค่าพอร์ตที่ตั้งไว้)" hint={curInput === 'THB' ? '฿' : '$'}><NumInput value={goalInput} onChange={setGoalInput} placeholder="100000" /></Field>
                   <Field label="เริ่มนับเป้าหมายจากวันที่">
@@ -250,7 +255,7 @@
               </div>
               <div className="drawer-foot">
                 <button className="btn" onClick={() => setEditing(false)}>ยกเลิก</button>
-                <button className="btn btn-primary" onClick={() => { window.Store.updatePortfolio({ totalDeposit: depInput, goal: (+goalInput > 0 ? +goalInput : undefined), missionStart: startInput || undefined, currency: curInput }); setEditing(false); }}><Icon name="check" size={15} />บันทึก</button>
+                <button className="btn btn-primary" onClick={() => { window.Store.updatePortfolio({ startCapital: +depInput || 0, totalDeposit: (+depInput || 0) + inv.dep - inv.wd, goal: (+goalInput > 0 ? +goalInput : undefined), missionStart: startInput || undefined, currency: curInput }); setEditing(false); }}><Icon name="check" size={15} />บันทึก</button>
               </div>
             </div>
           </>
