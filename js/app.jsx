@@ -169,7 +169,6 @@
     { id: 'value', group: 'pre', label: 'มูลค่าหุ้น', short: 'มูลค่า', th: 'มูลค่าเหมาะสม (จาก Qualtrim)', icon: 'finance' },
     // ซ่อนจากเมนูชั่วคราว (ธ.ค. 2026 เจ้าของไม่ค่อยได้ใช้) · หน้ายังเปิดได้ที่ #weekly · เปิดคืน = เอา // ออก
     // { id: 'weekly', label: 'Weekly', short: 'สัปดาห์', th: 'วิเคราะห์รายสัปดาห์ + LEAP', icon: 'weekly', pro: true },
-    { id: 'digest', group: 'news', label: 'Market Digest', short: 'Digest', th: 'สรุปเช้า + สรุปเย็น', icon: 'news' },
     { id: 'ai', group: 'news', label: 'ถาม AI', short: 'AI', th: 'ออปชั่น + ข่าวหุ้น', icon: 'chat' },
   ];
   // นำเข้าเทรดจาก IBKR — ต่อท้าย "บันทึกบทเรียน" (ไม่ดันแท็บล่างบนมือถือ) · สิทธิ์จริงตรวจที่ Edge Function (IBKR_USER_ID) + RLS
@@ -198,7 +197,7 @@
     { id: 'pre', label: '🔍 ก่อนเทรด', tab: 'ก่อนเทรด', icon: 'shield' },
     { id: 'news', label: '📰 ข่าว & ความรู้', tab: 'ข่าว & ความรู้', icon: 'news' },
   ];
-  const NAV_ORDER = ['dashboard', 'daily', 'summary', 'fund', 'trades', 'stocks', 'ibkr', 'journal', 'plan', 'watchlist', 'value', 'stress', 'digest', 'ai'];
+  const NAV_ORDER = ['dashboard', 'daily', 'summary', 'fund', 'trades', 'stocks', 'ibkr', 'journal', 'plan', 'watchlist', 'value', 'stress', 'ai'];
   const groupLabel = g => (NAV_GROUPS.find(x => x.id === g) || {}).label || '';
 
   // Partner Fund (กองหุ้นส่วน) — shows ONLY on the Dad&Mom account.
@@ -286,7 +285,6 @@
     const [moreOpen, setMoreOpen] = useState(false);
     const authEmail = useAuthEmail();
     const extLinks = usePrivateLinks();
-    if (window.useDigests) window.useDigests();   // re-render เมื่อมี Market Digest ใหม่ (badge/จุดแจ้งเตือน)
     const wlOwner = isWatchlistOwner(authEmail);
     const curPid = window.Store.getCurrentPortfolio();
     const isPartnerAcct = isPartnerFundAccount((window.Store.getPortfolios().find(p => p.id === curPid) || {}).name);
@@ -321,7 +319,7 @@
     const pendingCount = window.pendingReviews ? window.pendingReviews(state.trades).length : 0;
     const mGroups = NAV_GROUPS.filter(g => navItems.some(n => n.group === g.id));
     const mSheet = moreOpen ? navItems.filter(n => n.group === moreOpen) : [];
-    const mGroupDot = gid => (gid === 'log' && pendingCount > 0) || (gid === 'news' && navItems.some(n => n.id === 'digest') && window.hasUnreadDigest && window.hasUnreadDigest());
+    const mGroupDot = gid => (gid === 'log' && pendingCount > 0);
 
     let Page = null;
     if (route === 'dashboard') Page = <window.DashboardPage variant={variant} />;
@@ -334,7 +332,6 @@
     else if (route === 'stress' && window.StressPage) Page = <window.StressPage />;
     else if (route === 'ibkr' && window.IBKRPage) Page = <window.IBKRPage />;
     else if (route === 'journal') Page = <window.JournalPage />;
-    else if (baseRoute === 'digest') Page = <window.DigestPage id={subRoute} />;
     else if (route === 'ai' && window.AIChatPage) Page = <window.AIChatPage />;
     else if (route === 'weekly') Page = window.IS_PRO ? <window.WeeklyPage /> : <ProGate title="Weekly Analysis + LEAP Tracker" th="วิเคราะห์รายสัปดาห์ + ติดตาม LEAP"><window.WeeklyPage /></ProGate>;
     else if (route === 'fund') Page = isPartnerAcct ? <window.FundPage /> : <window.DashboardPage variant={variant} />;
@@ -384,7 +381,6 @@
               {n.id === 'journal' && pendingCount > 0 && <span className="nav-badge" style={{ background: '#d8a229', color: '#0a0e14' }}>{pendingCount}</span>}
               {n.pro && !window.IS_PRO && <span className="pro-badge">PRO</span>}
               {n.id === 'watchlist' && <WatchNavBadge />}
-              {n.id === 'digest' && window.DigestNavBadge && <window.DigestNavBadge />}
             </div>
             </React.Fragment>
           ))}
@@ -465,7 +461,6 @@
                     <div className="faint" style={{ fontSize: 11.5 }}>{n.th}</div>
                   </div>
                   {n.id === 'journal' && pendingCount > 0 && <span className="nav-badge" style={{ background: '#d8a229', color: '#0a0e14' }}>{pendingCount}</span>}
-                  {n.id === 'digest' && window.DigestNavBadge && <window.DigestNavBadge />}
                   {n.pro && !window.IS_PRO && <span className="pro-badge">PRO</span>}
                 </div>
                 </React.Fragment>

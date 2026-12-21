@@ -186,7 +186,6 @@
       return (
         <div className="content">
           {shareOpen && <window.ShareDailyCard onClose={() => setShareOpen(false)} />}
-          {window.DigestCard && <window.DigestCard />}
           {/* การ์ด "เตรียมเทรดคืนนี้" ซ่อนไว้ (ปิดสรุป 19:00 ตั้งแต่ 10 ธ.ค. 2026) — จะกลับมาใช้ใส่ {window.BriefCard && <window.BriefCard />} คืน */}
           <window.AccountOverview />
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(155px,100%),1fr))', marginBottom: 18 }}>

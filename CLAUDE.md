@@ -33,7 +33,7 @@
 - โดเมน `fillbookapp.com` ซื้อผ่าน **Netlify** (ราว มิ.ย. 2026) — ต่ออายุ + จัดการ DNS ที่ Netlify (Domains) · เว็บเสิร์ฟจาก GitHub Pages · ห้ามลบ DNS record ที่ชี้ไป GitHub Pages
 - แอปใช้ React 18 UMD + Babel standalone (JSX แปลงในเบราว์เซอร์) — แต่ละ `<script type="text/babel">` แยก scope → แชร์ของผ่าน `Object.assign(window, {...})`
 - Supabase: config ที่ `js/supabase-config.js` (มีแค่ URL + **anon key** ซึ่งเปิดเผยได้โดยออกแบบ ตัวกันจริงคือ RLS) · **ห้าม commit service key**
-- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v78`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
+- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v79`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
 
 ```
 index.html        หน้าแรก (ข่าว + ความรู้) — ไทยล้วน ไม่โหลด i18n
@@ -45,7 +45,7 @@ md.css            สไตล์เนื้อหา Markdown — ใช้ร
 js/digest-core.js แกน Market Digest (JS ธรรมดา): ดึงข้อมูล + แคช + ตัวแปลง Markdown → window.FBDigest
 js/hub.js         ตัวช่วยหน้าเว็บสาธารณะ (nav, แถวรายการ digest)
 app.html          แอปส่วนตัว (ต้องล็อกอิน) · js/app.jsx = shell/เมนู/route · styles.css = สไตล์แอป
-js/digest.jsx     Market Digest ในแอป (UI อย่างเดียว ใช้ FBDigest)
+(js/digest.jsx    ลบแล้ว ธ.ค. 2026 — แอปไม่มีหน้า Market Digest · digest-core.js ยังโหลดในแอปเพื่อใช้ FBDigest.md ในหน้า ถาม AI)
 login.html        เข้าสู่ระบบ · onboarding.html = หน้าสมัคร (ปิดแล้ว: redirect ไป login)
 ```
 
@@ -56,12 +56,12 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 | ตาราง | ใครอ่านได้ | แสดงที่ไหน |
 |---|---|---|
 | `daily_digests` | ทุกคน (RLS public read) | หน้าเว็บสาธารณะ + ในแอป |
-| `private_digests` | **เฉพาะบัญชีเจ้าของ** (RLS `auth.uid()` = เจ้าของ) | **ในแอปเท่านั้น** |
+| `private_digests` | **เฉพาะบัญชีเจ้าของ** (RLS `auth.uid()` = เจ้าของ) | ⚠️ **เลิกใช้แล้ว (ธ.ค. 2026)** — หลังบ้านไม่เขียน แอปไม่อ่าน · ข้อมูลเก่ายังอยู่ในตาราง (ไม่ได้ลบ) |
 
 - หลังบ้านเขียนด้วย service key (ไม่มี policy เขียน) → ฉบับใหม่เข้าตารางเมื่อไหร่ ขึ้นเว็บเองทันที ไม่ต้อง deploy
-- **หลังบ้าน = repo ส่วนตัว `options-digest`** (GitHub Actions `options-digest.yml` → claude-code-action อ่าน `prompt.md`) · แก้เนื้อหา/รูปแบบสรุปเช้าที่ `prompt.md` ใน repo นั้น (ไม่ใช่ repo นี้) · ส่วน "💼 พอร์ตของนิ่ม" (เฉพาะ `private_digests`) **ดึงพอร์ตจริงจาก Fillbook ทุกครั้ง** (อ่านอย่างเดียว: `trades` status Opened + `daily_nlv` แถว `__watchlist__` / `__meta__*`) ด้วย secret `FILLBOOK_OWNER_ID` (พ.ย. 2026 — เดิมใส่ชื่อหุ้นตายตัว) · ถ้าเปลี่ยนรูปแบบข้อมูลใน `trades`/`daily_nlv` ต้องแก้ `prompt.md` ตาม · ส่วน **"🌏 บอนด์ · น้ำมัน · ทอง · ไทย"** (ธ.ค. 2026, options-digest PR #1 — ทั้งสองฉบับ): ตารางตลาดโลก (10Y, Brent, WTI, Gold Spot) + ตารางไทย (SET, เงินบาท, ทองแท่ง 96.5% ขายออก/รับซื้อ จาก goldtraders.or.th, ดีเซล ปตท.) + bullet วันที่ข้อมูล · ในตารางใส่ตัวเลขอย่างเดียว (วงเล็บวันที่ทำให้มือถือบีบ)
+- **หลังบ้าน = repo ส่วนตัว `options-digest`** (GitHub Actions `options-digest.yml` → claude-code-action อ่าน `prompt.md`) · แก้เนื้อหา/รูปแบบสรุปเช้าที่ `prompt.md` ใน repo นั้น (ไม่ใช่ repo นี้) · **เขียนฉบับเดียวเข้า `daily_digests`** (ธ.ค. 2026 เลิกฉบับส่วนตัว + เลิกดึงพอร์ตจาก Fillbook)
 - เรียงตาม `digest_date` ใหม่→เก่า · ย่อหน้าแรกของ `content_md` ใช้เป็นข้อความย่อบนหน้าแรก
-- **ฉบับส่วนตัว:** เปิดเฉพาะหน้าที่ตั้ง `window.FB_DIGEST_PRIVATE = true` ก่อนโหลด `digest-core.js` (= `app.html` เท่านั้น) → query `private_digests` ด้วย JWT ของคนที่ล็อกอิน · วันไหนมีฉบับส่วนตัว แสดงแทนพร้อมป้าย 🔒 "ฉบับส่วนตัว" · error/ว่าง = ใช้ฉบับสาธารณะ
+- ~~ฉบับส่วนตัว~~ **ปิดแล้ว ธ.ค. 2026** — โค้ดใน digest-core.js ยังอยู่แต่ไม่ทำงาน (ไม่มีหน้าไหนตั้ง `window.FB_DIGEST_PRIVATE`) · เดิม: เปิดเฉพาะหน้าที่ตั้ง `window.FB_DIGEST_PRIVATE = true` ก่อนโหลด `digest-core.js` (= `app.html` เท่านั้น) → query `private_digests` ด้วย JWT ของคนที่ล็อกอิน · วันไหนมีฉบับส่วนตัว แสดงแทนพร้อมป้าย 🔒 "ฉบับส่วนตัว" · error/ว่าง = ใช้ฉบับสาธารณะ
   - ฉบับส่วนตัว **ไม่เก็บลง localStorage** (กันหลุดหลัง logout)
   - id ฉบับส่วนตัวที่ไม่มีฉบับสาธารณะวันเดียวกัน = `p.<id>`
 - ตัวแปลง Markdown (`FBDigest.md`) เขียนเอง: escape HTML ก่อนเสมอ (กัน XSS) · ลิงก์รับเฉพาะ http/https/mailto · รองรับหัวข้อ, bullet ซ้อน, ลำดับเลข, blockquote, ตาราง GFM (คอลัมน์ชิดขวา `---:` = ตัวเลขไม่ตัดบรรทัด, ค่า `+`/`-` ใส่สีให้), code, hr · **ไม่รองรับรูปภาพ** · ห้ามใช้ regex lookbehind (Safari iOS เก่าพัง)
@@ -163,6 +163,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 | #17 | หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (ค้นเว็บ) |
 | #18 | ค้นเว็บได้ 5 ครั้ง/คำถาม (ปรับได้ด้วย `FILLBOOK_AI_MAX_SEARCHES`) + สั่งให้ค้นอย่างคุ้ม
 | #19 | ปุ่มแชร์ Facebook · X · Threads · คัดลอกลิงก์ ในหน้าอ่าน Market Digest สาธารณะ |
+| #62 | เอาหน้า Market Digest ออกจากแอป (เมนู · การ์ดบน Dashboard · ฉบับส่วนตัว 🔒) — อ่านที่หน้าเว็บสาธารณะแทน · หลังบ้าน `options-digest` เลิกเขียน `private_digests` |
 | #61 | CLAUDE.md: บันทึกส่วน "🌏 บอนด์ · น้ำมัน · ทอง · ไทย" ในสรุปเช้า (แก้ที่ repo `options-digest` PR #1) |
 | #60 | ปุ่ม "โหลดฉบับเก่ากว่า" ท้ายรายการ Market Digest สาธารณะ (ทีละ 60 ฉบับ) |
 | #59 | ค้นหาสรุปตลาดย้อนหลังในหน้า Market Digest สาธารณะ (ชื่อเรื่อง + เนื้อหา ทุกฉบับ · ไฮไลต์คำ · `?q=`) |
