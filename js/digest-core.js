@@ -100,7 +100,8 @@
   function subscribe(f) { subs.push(f); return function () { subs = subs.filter(function (x) { return x !== f; }); }; }
 
   var ERR_LOAD = 'โหลดรายงานไม่สำเร็จ — ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่';
-  var LIST_Q = 'select=' + LIST_COLS + '&order=digest_date.desc,created_at.desc&limit=120';
+  var PAGE1 = 120, PAGE_MORE = 60;
+  var LIST_Q = 'select=' + LIST_COLS + '&order=digest_date.desc,created_at.desc&limit=' + PAGE1;
 
   function loadList(force) {
     if (!configured() || S.loading) return Promise.resolve(S.rows);
@@ -113,8 +114,27 @@
         S.rows = mergeRows(pub, res[1]);
         S.at = Date.now();
         S.full = true;                                              // โหลดจากเซิร์ฟเวอร์แล้ว (รวมฉบับส่วนตัว)
+        S.pubCount = pub.length;                                    // จำนวนฉบับสาธารณะที่โหลดแล้ว (ใช้เป็น offset ของ loadMore)
+        S.hasMore = pub.length >= PAGE1;
       }, function () { S.error = ERR_LOAD; })
       .then(function () { S.loading = false; emit(); return S.rows; });
+  }
+
+  // โหลดฉบับเก่ากว่า (ฉบับสาธารณะ ทีละ PAGE_MORE) ต่อท้ายรายการ — ใช้ในหน้าเว็บสาธารณะ (digest.html)
+  // ไม่แคชลง localStorage (แคชเก็บแค่หน้าแรก) · ในแอปไม่ได้ใช้ จึงไม่ต้องรวมฉบับส่วนตัว
+  function loadMore() {
+    if (!configured() || S.loading || S.loadingMore || !S.full || !S.hasMore) return Promise.resolve(S.rows);
+    S.loadingMore = true; S.moreError = ''; emit();
+    var q = 'select=' + LIST_COLS + '&order=digest_date.desc,created_at.desc,id.desc&limit=' + PAGE_MORE + '&offset=' + (S.pubCount || 0);
+    return rest('daily_digests', q).then(function (rows) {
+      rows = Array.isArray(rows) ? rows : [];
+      var have = {};
+      (S.rows || []).forEach(function (r) { have[String(r.id)] = 1; });
+      S.rows = (S.rows || []).concat(rows.filter(function (r) { return !have[String(r.id)]; }));
+      S.pubCount = (S.pubCount || 0) + rows.length;
+      S.hasMore = rows.length >= PAGE_MORE;
+    }, function () { S.moreError = 'โหลดฉบับเก่าไม่สำเร็จ — ลองใหม่อีกครั้ง'; })
+      .then(function () { S.loadingMore = false; emit(); return S.rows; });
   }
 
   var memPriv = {};                                                 // ฉบับส่วนตัวที่เปิดแล้ว (หน่วยความจำเท่านั้น)
@@ -375,7 +395,7 @@
 
   window.FBDigest = {
     state: S, subscribe: subscribe, configured: configured,
-    loadList: loadList, loadOne: loadOne, loadLatest: loadLatest, cachedOne: cachedOne,
+    loadList: loadList, loadMore: loadMore, loadOne: loadOne, loadLatest: loadLatest, cachedOne: cachedOne,
     search: search, snippet: snippet, searchTerms: searchTerms, SEARCH_LIMIT: SEARCH_LIMIT,
     getSeen: getSeen, markSeen: markSeen, isUnread: isUnread,
     fmtD: fmtD, fmtLong: fmtLong, fmtMed: fmtMed, fmtShort: fmtShort,
