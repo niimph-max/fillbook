@@ -142,6 +142,11 @@ a.latest:hover { transform: translateY(-2px); box-shadow: 0 40px 90px -50px rgba
 .srow .dchev { margin-top: 14px; }
 .snip { margin-top: 6px; font-size: 13.5px; line-height: 1.65; color: var(--text-dim); overflow-wrap: anywhere; }
 .srow mark { background: rgba(216,162,41,.22); color: var(--text); border-radius: 3px; padding: 0 2px; }
+.more-wrap { text-align: center; margin: 22px 0 6px; }
+.more-btn { min-width: 220px; justify-content: center; }
+.more-btn[disabled] { opacity: .6; cursor: default; }
+.more-err { font-size: 13.5px; color: var(--neg-bright, #ff6166); margin-bottom: 10px; }
+.more-end { text-align: center; font-size: 13px; color: var(--text-faint); margin: 22px 0 6px; }
 .month { font-size: 13px; font-weight: 700; color: var(--text-dim); letter-spacing: .3px; margin: 26px 0 10px; }
 .month:first-child { margin-top: 0; }
 .back { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-dim); margin: 26px 0 16px; }

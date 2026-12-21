@@ -156,12 +156,20 @@
           out += H.rowHTML(r, i === 0);
         });
         body = out + '</div>';
+        // ปุ่มโหลดฉบับเก่ากว่า (รายการแรกโหลด 120 ฉบับล่าสุด)
+        if (S.hasMore) body += '<div class="more-wrap">' +
+          (S.moreError ? '<div class="more-err">' + e(S.moreError) + '</div>' : '') +
+          '<button class="btn btn-ghost more-btn" id="more"' + (S.loadingMore ? ' disabled' : '') + '>' +
+          (S.loadingMore ? 'กำลังโหลด…' : 'โหลดฉบับเก่ากว่า') + '</button></div>';
+        else if (S.full) body += '<div class="more-end">แสดงครบทุกฉบับแล้ว · ' + rows.length + ' ฉบับ</div>';
         if (S.error) body = '<div class="state" style="padding:14px;margin-bottom:14px">' + e(S.error) + '</div>' + body;
       }
     }
     lst.innerHTML = body;
     var rt = document.getElementById('retry');
     if (rt) rt.onclick = function () { D.loadList(true); };
+    var mb = document.getElementById('more');
+    if (mb) mb.onclick = function () { D.loadMore(); };
     var st = document.getElementById('sretry');
     if (st) st.onclick = runSearch;
   }
