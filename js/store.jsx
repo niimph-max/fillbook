@@ -776,6 +776,17 @@
     return root.settings || {};
   }
 
+  // เงินลงทุนรวม = เงินตั้งต้น + ฝาก − ถอน (รวมจากช่องฝาก/ถอนในตาราง Daily NLV ทุกครั้ง · ธ.ค. 2026)
+  // startCapital ยังไม่ตั้ง = อนุมานจากยอดเดิม (totalDeposit − ฝากถอนสุทธิ) → ตัวเลขเท่าเดิมจนกว่าจะตั้งในตั้งค่าบัญชี
+  window.investedOf = function (portfolio, daily) {
+    const pf = portfolio || {};
+    let dep = 0, wd = 0, n = 0;
+    (daily || []).forEach(d => { const v = d && +d.deposit; if (v) { n++; if (v > 0) dep += v; else wd += -v; } });
+    const legacy = pf.totalDeposit != null ? +pf.totalDeposit || 0 : (pf.baseDeposit != null ? +pf.baseDeposit || 0 : 0);
+    const hasStart = pf.startCapital != null && isFinite(+pf.startCapital);
+    const start = hasStart ? +pf.startCapital : legacy - (dep - wd);
+    return { start, dep, wd, n, hasStart, total: start + dep - wd };
+  };
   window.Store = Store;
   window.useStore = useStore;
   window.usePortfolios = usePortfolios;
