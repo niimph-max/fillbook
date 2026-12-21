@@ -124,6 +124,24 @@ a.latest:hover { transform: translateY(-2px); box-shadow: 0 40px 90px -50px rgba
 .page-top { padding: 40px 0 26px; }
 .page-top h1 { font-size: clamp(28px, 4.4vw, 40px); font-weight: 700; letter-spacing: -.7px; line-height: 1.2; margin: 18px 0 0; }
 .page-top p { color: var(--text-dim); font-size: 16px; margin: 10px 0 0; }
+/* ค้นหา Market Digest ย้อนหลัง (digest.html) */
+.dsearch { position: relative; display: flex; align-items: center; margin: 0 0 8px; }
+.dsearch > svg { position: absolute; left: 15px; color: var(--text-faint); pointer-events: none; }
+.dsearch input { width: 100%; height: 48px; padding: 0 44px 0 44px; font: inherit; font-size: 16px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 13px; outline: none; transition: border-color .14s, box-shadow .14s; -webkit-appearance: none; appearance: none; }
+.dsearch input::placeholder { color: var(--text-faint); }
+.dsearch input::-webkit-search-cancel-button { display: none; }
+.dsearch input:focus { border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
+.dclear { position: absolute; right: 8px; width: 32px; height: 32px; border-radius: 9px; border: 0; background: var(--surface-3); color: var(--text-dim); font-size: 20px; line-height: 1; cursor: pointer; display: none; }
+.dclear:hover { color: var(--text); }
+.dsearch.has-q .dclear { display: block; }
+.dsearch-hint { min-height: 22px; font-size: 13.5px; color: var(--text-faint); margin: 0 2px 14px; }
+.dsearch-hint b { color: var(--text-dim); }
+.srow { align-items: flex-start; }
+.srow .ddate { height: 60px; }
+.srow .ddate .y { font-size: 10px; color: var(--text-faint); margin-top: 1px; }
+.srow .dchev { margin-top: 14px; }
+.snip { margin-top: 6px; font-size: 13.5px; line-height: 1.65; color: var(--text-dim); overflow-wrap: anywhere; }
+.srow mark { background: rgba(216,162,41,.22); color: var(--text); border-radius: 3px; padding: 0 2px; }
 .month { font-size: 13px; font-weight: 700; color: var(--text-dim); letter-spacing: .3px; margin: 26px 0 10px; }
 .month:first-child { margin-top: 0; }
 .back { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--text-dim); margin: 26px 0 16px; }

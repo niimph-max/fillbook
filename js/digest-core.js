@@ -164,6 +164,48 @@
     });
   }
 
+  // ---------------- ค้นหาฉบับย้อนหลัง (ฉบับสาธารณะเท่านั้น) ----------------
+  // ค้นทั้งชื่อเรื่อง + เนื้อหา ทุกฉบับในตาราง (ไม่จำกัดแค่รายการที่โหลดไว้) · หลายคำ = ต้องเจอครบทุกคำ
+  // ตัดอักขระพิเศษของ PostgREST ออก (* % , ( ) " \) กัน query พัง
+  var SEARCH_LIMIT = 60;
+  function searchTerms(q) {
+    return String(q || '').replace(/[*%,()"\\]/g, ' ').split(/\s+/)
+      .filter(function (t) { return t.length > 0; }).slice(0, 5);
+  }
+  function search(q) {
+    var terms = searchTerms(q);
+    if (!terms.length || !configured()) return Promise.resolve([]);
+    var conds = terms.map(function (t) { var v = '"*' + t + '*"'; return 'or(title.ilike.' + v + ',content_md.ilike.' + v + ')'; });
+    var qs = 'select=' + LIST_COLS + ',content_md&and=' + encodeURIComponent('(' + conds.join(',') + ')') +
+      '&order=digest_date.desc,created_at.desc&limit=' + SEARCH_LIMIT;
+    return rest('daily_digests', qs).then(function (rows) { return Array.isArray(rows) ? rows : []; });
+  }
+  function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  // ข้อความรอบคำที่เจอ (ตัด Markdown ออก) + ไฮไลต์ <mark> — escape HTML ทุกชิ้นก่อนต่อ
+  function snippet(src, q, max) {
+    max = max || 200;
+    var terms = searchTerms(q);
+    var plain = String(src || '')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+      .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+      .replace(/^\s*([-*+]|\d+[.)])\s+/gm, '')
+      .replace(/^\s*\|?\s*:?-{2,}[-:|\s]*$/gm, ' ')
+      .replace(/[*_`~>|]/g, ' ')
+      .replace(/\s+/g, ' ').trim();
+    if (!terms.length) return esc(plain.slice(0, max));
+    var low = plain.toLowerCase(), at = -1;
+    terms.forEach(function (t) { var k = low.indexOf(t.toLowerCase()); if (k >= 0 && (at < 0 || k < at)) at = k; });
+    var start = at < 0 ? 0 : Math.max(0, at - 60);
+    // เริ่ม/จบที่ช่องว่าง กันตัดกลางคำ (ภาษาไทยตัดกลางพยัญชนะ-สระแล้วอ่านไม่ออก)
+    if (start > 0) { var sp = plain.indexOf(' ', start); if (sp >= 0 && sp < at) start = sp + 1; }
+    var end = Math.min(plain.length, start + max);
+    if (end < plain.length) { var sp2 = plain.lastIndexOf(' ', end); if (sp2 > Math.max(at, start) + 20) end = sp2; }
+    var piece = plain.slice(start, end);
+    var re = new RegExp('(' + terms.map(escRe).join('|') + ')', 'gi');
+    var html = piece.split(re).map(function (part, i) { return i % 2 ? '<mark>' + esc(part) + '</mark>' : esc(part); }).join('');
+    return (start > 0 ? '…' : '') + html + (end < plain.length ? '…' : '');
+  }
+
   function getSeen() { try { return localStorage.getItem(SEEN_KEY) || ''; } catch (e) { return ''; } }
   function markSeen(date) {
     if (!date || date <= getSeen()) return;
@@ -334,6 +376,7 @@
   window.FBDigest = {
     state: S, subscribe: subscribe, configured: configured,
     loadList: loadList, loadOne: loadOne, loadLatest: loadLatest, cachedOne: cachedOne,
+    search: search, snippet: snippet, searchTerms: searchTerms, SEARCH_LIMIT: SEARCH_LIMIT,
     getSeen: getSeen, markSeen: markSeen, isUnread: isUnread,
     fmtD: fmtD, fmtLong: fmtLong, fmtMed: fmtMed, fmtShort: fmtShort,
     md: md, stripDupTitle: stripDupTitle, excerpt: excerpt, esc: esc,

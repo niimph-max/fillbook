@@ -65,35 +65,105 @@
   var view = document.getElementById('view');
   var id = new URLSearchParams(location.search).get('id');
 
-  // ---------------- หน้ารายการ ----------------
+  // ---------------- หน้ารายการ + ค้นหา ----------------
+  // โครงหน้าสร้างครั้งเดียว (ช่องค้นหาไม่ถูกสร้างใหม่ตอนรายการอัปเดต → พิมพ์ต่อได้ไม่หลุด)
+  // ?q=คำค้น → แสดงผลค้นหาแทนรายการ (ย้อนกลับจากหน้าอ่านแล้วผลยังอยู่)
+  var q = (new URLSearchParams(location.search).get('q') || '').trim();
+  var sr = { seq: 0, loading: false, rows: null, error: '' };
+  var ICON_SEARCH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+
+  function buildListShell() {
+    view.innerHTML = '<div class="page-top"><span class="eyebrow">MARKET DIGEST</span>' +
+      '<h1>สรุปตลาด Options อเมริกา</h1>' +
+      '<p>รายงานประจำวันภาษาไทย · อัปเดตอัตโนมัติทุกเช้าวันทำการ<span id="latest"></span></p></div>' +
+      '<form class="dsearch" id="dsearch" role="search" autocomplete="off">' + ICON_SEARCH +
+        '<input type="search" id="dq" placeholder="ค้นหาย้อนหลัง เช่น NVDA, VIX, Fed" aria-label="ค้นหาสรุปตลาดย้อนหลัง" enterkeyhint="search">' +
+        '<button type="button" class="dclear" id="dclear" aria-label="ล้างคำค้น">×</button>' +
+      '</form>' +
+      '<div class="dsearch-hint" id="dhint"></div>' +
+      '<div id="lst"></div><div style="height:20px"></div>';
+    var input = document.getElementById('dq'), timer = null;
+    input.value = q;
+    var go = function (v) { setQuery(v); };
+    input.addEventListener('input', function () { clearTimeout(timer); var v = input.value; timer = setTimeout(function () { go(v); }, 400); });
+    document.getElementById('dsearch').addEventListener('submit', function (ev) { ev.preventDefault(); clearTimeout(timer); go(input.value); input.blur(); });
+    document.getElementById('dclear').addEventListener('click', function () { clearTimeout(timer); input.value = ''; go(''); input.focus(); });
+  }
+
+  function setQuery(v) {
+    v = String(v || '').trim();
+    if (v === q && (sr.rows || sr.loading || !v)) return;
+    q = v;
+    try { history.replaceState(null, '', q ? 'digest.html?q=' + encodeURIComponent(q) : 'digest.html'); } catch (x) {}
+    runSearch();
+  }
+
+  function runSearch() {
+    var my = ++sr.seq;
+    sr.rows = null; sr.error = '';
+    if (!q || !D.searchTerms(q).length) { sr.loading = false; renderList(); return; }
+    sr.loading = true; renderList();
+    D.search(q).then(function (rows) { if (my === sr.seq) sr.rows = rows; },
+      function () { if (my === sr.seq) sr.error = 'ค้นหาไม่สำเร็จ — ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่'; })
+      .then(function () { if (my === sr.seq) { sr.loading = false; renderList(); } });
+  }
+
+  function resultHTML(r) {
+    var sub = D.fmtLong(r.digest_date);
+    if (r.trading_day && r.trading_day !== r.digest_date) sub += ' · สรุปวันเทรด US ' + D.fmtShort(r.trading_day);
+    var title = D.snippet(r.title || 'Market Digest', q, 300);
+    return '<a class="drow srow" href="' + H.link(r) + '">' +
+      '<div class="ddate"><span class="d">' + e(D.fmtD(r.digest_date, { day: 'numeric' })) + '</span><span class="m">' + e(D.fmtD(r.digest_date, { month: 'short' })) + '</span><span class="y">' + e(D.fmtD(r.digest_date, { year: '2-digit' }).replace(/\D/g, '')) + '</span></div>' +
+      '<div class="dbody"><div class="dtitle">' + title + '</div><div class="dsub">' + e(sub) + '</div>' +
+      '<div class="snip">' + D.snippet(D.stripDupTitle(r.content_md, r.title), q, 190) + '</div></div>' +
+      H.ICON.chev + '</a>';
+  }
+
+  function renderSearch() {
+    var hint = document.getElementById('dhint');
+    if (sr.loading) { hint.textContent = 'กำลังค้นหา…'; return '<div class="dlist one">' + H.skelRows(4) + '</div>'; }
+    if (sr.error) { hint.textContent = ''; return '<div class="state"><b>ค้นหาไม่สำเร็จ</b>ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่<br><button class="btn btn-ghost btn-sm" id="sretry">ลองใหม่</button></div>'; }
+    var rows = sr.rows || [];
+    if (!rows.length) { hint.textContent = ''; return '<div class="state"><b>ไม่พบฉบับที่มีคำว่า “' + e(q) + '”</b>ลองคำอื่น หรือพิมพ์ให้สั้นลง เช่น ชื่อหุ้นอย่างเดียว</div>'; }
+    hint.innerHTML = 'พบ <b>' + rows.length + (rows.length >= D.SEARCH_LIMIT ? '+' : '') + '</b> ฉบับที่มีคำว่า “' + e(q) + '”' +
+      (rows.length >= D.SEARCH_LIMIT ? ' · แสดง ' + D.SEARCH_LIMIT + ' ฉบับล่าสุด พิมพ์คำเพิ่มเพื่อให้แคบลง' : '') + ' · เรียงจากใหม่ไปเก่า';
+    return '<div class="dlist one">' + rows.map(resultHTML).join('') + '</div>';
+  }
+
   function renderList() {
     var S = D.state, rows = S.rows;
-    var top = '<div class="page-top"><span class="eyebrow">MARKET DIGEST</span>' +
-      '<h1>สรุปตลาด Options อเมริกา</h1>' +
-      '<p>รายงานประจำวันภาษาไทย · อัปเดตอัตโนมัติทุกเช้าวันทำการ' +
-      (rows && rows[0] ? ' · ล่าสุด ' + e(D.fmtMed(rows[0].digest_date)) : '') + '</p></div>';
+    var lst = document.getElementById('lst');
+    if (!lst) return;
+    document.getElementById('latest').textContent = rows && rows[0] ? ' · ล่าสุด ' + D.fmtMed(rows[0].digest_date) : '';
+    document.getElementById('dsearch').classList.toggle('has-q', !!q);
     var body;
-    if (!rows && S.error) body = '<div class="state"><b>โหลดรายงานไม่สำเร็จ</b>ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่<br><button class="btn btn-ghost btn-sm" id="retry">ลองใหม่</button></div>';
-    else if (!rows) body = '<div class="dlist one">' + H.skelRows(5) + '</div>';
-    else if (!rows.length) body = '<div class="state"><b>ยังไม่มีรายงาน</b>รายงานฉบับแรกจะมาถึงเช้าวันทำการถัดไป</div>';
+    if (q) body = renderSearch();
     else {
-      // จัดกลุ่มตามเดือน
-      var out = '', lastM = '';
-      rows.forEach(function (r, i) {
-        var mk = String(r.digest_date).slice(0, 7);
-        if (mk !== lastM) {
-          if (lastM) out += '</div>';
-          out += '<div class="month">' + e(D.fmtD(r.digest_date, { month: 'long', year: 'numeric' })) + '</div><div class="dlist one">';
-          lastM = mk;
-        }
-        out += H.rowHTML(r, i === 0);
-      });
-      body = out + '</div>';
-      if (S.error) body = '<div class="state" style="padding:14px;margin-bottom:14px">' + e(S.error) + '</div>' + body;
+      document.getElementById('dhint').textContent = 'ค้นได้จากชื่อเรื่องและเนื้อหาทุกฉบับที่เคยออก · พิมพ์หลายคำ = ต้องมีครบทุกคำ';
+      if (!rows && S.error) body = '<div class="state"><b>โหลดรายงานไม่สำเร็จ</b>ตรวจการเชื่อมต่ออินเทอร์เน็ตแล้วลองใหม่<br><button class="btn btn-ghost btn-sm" id="retry">ลองใหม่</button></div>';
+      else if (!rows) body = '<div class="dlist one">' + H.skelRows(5) + '</div>';
+      else if (!rows.length) body = '<div class="state"><b>ยังไม่มีรายงาน</b>รายงานฉบับแรกจะมาถึงเช้าวันทำการถัดไป</div>';
+      else {
+        // จัดกลุ่มตามเดือน
+        var out = '', lastM = '';
+        rows.forEach(function (r, i) {
+          var mk = String(r.digest_date).slice(0, 7);
+          if (mk !== lastM) {
+            if (lastM) out += '</div>';
+            out += '<div class="month">' + e(D.fmtD(r.digest_date, { month: 'long', year: 'numeric' })) + '</div><div class="dlist one">';
+            lastM = mk;
+          }
+          out += H.rowHTML(r, i === 0);
+        });
+        body = out + '</div>';
+        if (S.error) body = '<div class="state" style="padding:14px;margin-bottom:14px">' + e(S.error) + '</div>' + body;
+      }
     }
-    view.innerHTML = top + body + '<div style="height:20px"></div>';
+    lst.innerHTML = body;
     var rt = document.getElementById('retry');
     if (rt) rt.onclick = function () { D.loadList(true); };
+    var st = document.getElementById('sretry');
+    if (st) st.onclick = runSearch;
   }
 
   // ---------------- หน้าอ่าน ----------------
@@ -185,8 +255,9 @@
     fetchRow();
     D.loadList(false);
   } else {
+    buildListShell();
     D.subscribe(renderList);
-    renderList();
+    if (q) runSearch(); else renderList();
     D.loadList(true);
   }
 })();
