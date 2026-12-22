@@ -10,7 +10,7 @@
      always straight to network.
    Bump CACHE_VERSION on any change to force a clean refresh.
    ============================================================ */
-const CACHE_VERSION = 'fillbook-v80';
+const CACHE_VERSION = 'fillbook-v81';
 const CORE = [
   './',
   'app.html',
@@ -22,6 +22,8 @@ const CORE = [
   'icon-512.png',
   'data/seed.js',
   'js/calc.js',
+  'js/news.js',
+  'js/fund-calc.js',
   'js/quote.js',
   'js/marketcal.js',
   'js/i18n-en.js',
@@ -42,6 +44,8 @@ const CORE = [
   'js/daily.jsx',
   'js/summary.jsx',
   'js/weekly.jsx',
+  'js/fund.jsx',
+  'js/fund-doc.jsx',
   'js/watchlist.jsx',
   'js/plan.jsx',
   'js/checklist.js',
@@ -59,11 +63,11 @@ const CORE = [
   'js/app.jsx',
 ];
 const CDN = [
-  'https://unpkg.com/react@18.3.1/umd/react.development.js',
-  'https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js',
+  'https://unpkg.com/react@18.3.1/umd/react.production.min.js',
+  'https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js',
   'https://unpkg.com/@babel/standalone@7.29.0/babel.min.js',
-  'https://html2canvas.hertzen.com/dist/html2canvas.min.js',
-  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js',
+  'https://unpkg.com/html2canvas@1.4.1/dist/html2canvas.min.js',
+  'https://unpkg.com/@supabase/supabase-js@2.121.0/dist/umd/supabase.js',
 ];
 
 self.addEventListener('install', (e) => {
