@@ -487,7 +487,6 @@
     const [sort, setSort] = useState({ key: 'date', dir: -1 });
     const [editing, setEditing] = useState(null); // trade obj or 'new' or null
     const [confirmDel, setConfirmDel] = useState(null);
-    const [showLimit, setShowLimit] = useState(false);
     const [prefill, setPrefill] = useState(null);
     const [imp, setImp] = useState(null);   // ร่างจาก IBKR ที่กำลังตรวจ { importId, title }
     useEffect(() => {
@@ -534,8 +533,7 @@
       setEditing(null); setPrefill(null); setImp(null);
       if (back) location.hash = 'ibkr';
     };
-    const atLimit = !window.IS_PRO && state.trades.filter(t => (t.assetType || 'option') === 'option').length >= (window.FREE_TRADE_LIMIT || 50);
-    const openNewTrade = () => { if (atLimit) setShowLimit(true); else setEditing('new'); };
+    const openNewTrade = () => setEditing('new');
 
     const rows = useMemo(() => {
       let r = state.trades.filter(t => (t.assetType || 'option') === 'option');
@@ -587,7 +585,6 @@
               <option value="all">ทุกสถานะ</option>
               {T.STATUSES.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
-            {!window.IS_PRO && <span className="free-usage" title="แพ็กเกจฟรีบันทึกเทรดออปชั่นได้สูงสุด 20 รายการ"><span className="num">{state.trades.filter(t => (t.assetType || 'option') === 'option').length}</span>/{window.FREE_TRADE_LIMIT || 20}</span>}
             <button className="btn btn-primary" onClick={openNewTrade}><Icon name="plus" size={16} />เพิ่มเทรด</button>
           </div>
           <div className="tbl-wrap" style={{ maxHeight: '64vh', overflowY: 'auto' }}>
@@ -659,34 +656,9 @@
           title="ลบเทรดนี้?" body={confirmDel && (confirmDel.ticker + ' ' + confirmDel.strategy + ' — การลบไม่สามารถย้อนกลับได้')}
           onConfirm={() => { window.Store.deleteTrade(confirmDel.id); setEditing(null); }} />
 
-        {showLimit && <window.TradeLimitModal count={state.trades.filter(t => (t.assetType || 'option') === 'option').length} limit={window.FREE_TRADE_LIMIT || 50} onClose={() => setShowLimit(false)} />}
       </div>
     );
   }
-
-  function TradeLimitModal({ count, limit, onClose }) {
-    const goPricing = () => { try { window.location.href = 'upgrade.html'; } catch (e) {} };
-    return (
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'grid', placeItems: 'center', padding: 24, background: 'rgba(5,7,10,0.66)', backdropFilter: 'blur(3px)' }}>
-        <div onClick={e => e.stopPropagation()} style={{ textAlign: 'center', maxWidth: 440, width: '100%', background: 'var(--surface, #11151d)', border: '1px solid var(--accent-line, rgba(59,130,246,0.42))', borderRadius: 20, padding: '38px 34px', boxShadow: '0 40px 90px -50px rgba(0,0,0,0.9)' }}>
-          <div style={{ width: 60, height: 60, margin: '0 auto 18px', borderRadius: 16, display: 'grid', placeItems: 'center', background: 'var(--accent-soft, rgba(59,130,246,0.14))', border: '1px solid var(--accent-line, rgba(59,130,246,0.42))' }}>
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--accent-2, #60a5fa)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-          </div>
-          <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 700, letterSpacing: '0.6px', color: '#fff', background: 'linear-gradient(180deg,#60a5fa,#3b82f6)', borderRadius: 99, padding: '4px 13px', marginBottom: 15 }}>PRO</span>
-          <h2 style={{ fontSize: 22, fontWeight: 700, letterSpacing: '-0.4px', margin: '0 0 8px' }}>ครบ {limit} รายการแล้ว</h2>
-          <p style={{ color: 'var(--text-dim, #97a2b3)', fontSize: 14.5, lineHeight: 1.6, margin: '0 0 24px' }}>
-            แพ็กเกจฟรีบันทึกเทรดออปชั่นได้สูงสุด <b style={{ color: 'var(--text, #e8ecf3)' }}>{limit} รายการ</b> (ตอนนี้ {count}/{limit}) — อัปเกรดเป็น Pro เพื่อบันทึกเทรด<b style={{ color: 'var(--text, #e8ecf3)' }}>ไม่จำกัด</b> พร้อมปลดล็อกทุกฟีเจอร์
-          </p>
-          <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '13px', fontSize: 15.5 }} onClick={goPricing}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 8 }}><path d="M5 16L3 5l5.5 4L12 4l3.5 5L21 5l-2 11H5z"/></svg>
-            อัปเกรดเป็น Pro
-          </button>
-          <button className="btn btn-ghost" style={{ width: '100%', justifyContent: 'center', padding: '11px', marginTop: 10 }} onClick={onClose}>ไว้ภายหลัง</button>
-        </div>
-      </div>
-    );
-  }
-  window.TradeLimitModal = TradeLimitModal;
 
   window.TradesPage = TradesPage;
 })();

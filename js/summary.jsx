@@ -140,33 +140,6 @@
     );
   }
 
-  // Inline Pro lock — blurs the deep-analytics block for free users,
-  // overlays an upgrade CTA. Free users still get KPIs + best/worst cards above.
-  function ProLock({ children }) {
-    if (window.IS_PRO) return children;
-    const goPricing = () => { try { window.location.href = 'upgrade.html'; } catch (e) {} };
-    return (
-      <div style={{ position: 'relative', borderRadius: 16, overflow: 'hidden' }}>
-        <div style={{ filter: 'blur(7px) saturate(0.7)', opacity: 0.4, pointerEvents: 'none', userSelect: 'none', maxHeight: 560, overflow: 'hidden' }} aria-hidden="true">
-          {children}
-        </div>
-        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 24, background: 'radial-gradient(600px 320px at 50% 35%, rgba(59,130,246,0.14), transparent 70%)' }}>
-          <div style={{ textAlign: 'center', maxWidth: 440, background: 'var(--surface, #11151d)', border: '1px solid var(--accent-line, rgba(59,130,246,0.42))', borderRadius: 20, padding: '34px 32px', boxShadow: '0 40px 90px -50px rgba(0,0,0,0.9)' }}>
-            <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 700, letterSpacing: '0.6px', color: '#fff', background: 'linear-gradient(180deg,#60a5fa,#3b82f6)', borderRadius: 99, padding: '4px 13px', marginBottom: 14 }}>PRO</span>
-            <h2 style={{ fontSize: 21, fontWeight: 700, letterSpacing: '-0.4px', margin: '0 0 6px' }}>วิเคราะห์เชิงลึก</h2>
-            <p style={{ color: 'var(--text-dim, #97a2b3)', fontSize: 14, lineHeight: 1.6, margin: '0 0 22px' }}>
-              เจาะ performance ตามกลยุทธ์ &amp; ticker, Expectancy รายตัว และ Top/Bottom trades — เห็นว่าอะไรทำเงินจริง อะไรกินทุน ปลดล็อกด้วย Pro
-            </p>
-            <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '13px', fontSize: 15.5 }} onClick={goPricing}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 8 }}><path d="M5 16L3 5l5.5 4L12 4l3.5 5L21 5l-2 11H5z"/></svg>
-              อัปเกรดเป็น Pro
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   function SummaryPage({ accent }) {
     const state = window.useStore();
     const T = window.TL;
@@ -219,7 +192,7 @@
           </Card>
         </div>
 
-        <ProLock>
+        <>
         <div className="grid" style={{ gridTemplateColumns: '1fr', gap: 18 }}>
           <BreakdownTable title="สรุปตามกลยุทธ์" icon="layers" groups={byStrat} labelHead="กลยุทธ์" />
           <BreakdownTable title="สรุปตาม Ticker" icon="summary" groups={byTicker} labelHead="Ticker" />
@@ -237,7 +210,7 @@
         </div>
         <div className="section-label">Outlier Trades</div>
         <OutlierTrades trades={base} />
-        </ProLock>
+        </>
       </div>
     );
   }

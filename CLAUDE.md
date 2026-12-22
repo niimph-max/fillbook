@@ -18,7 +18,7 @@
 
 ## 1. กติกาการทำงานกับเจ้าของ (สำคัญ)
 
-- **ภาษาไทยอย่างเดียว** — ฟีเจอร์ใหม่ไม่ต้องทำคำแปลอังกฤษ (ระบบ i18n เดิมทิ้งไว้เฉยๆ ได้ ไม่ต้องลบ)
+- **ภาษาไทยอย่างเดียว** — ระบบแปลอังกฤษ (i18n) ลบออกแล้ว ธ.ค. 2026 · `window.OZL_LANG` = `'th'` เสมอ · `window.OZL_CCY` (สกุลเงินเริ่มต้นเมื่อพอร์ตยังไม่ตั้ง) ตั้งใน `app.html` · โค้ดเก่าบางจุดยังเช็ค `window.t` / `OZL_LANG === 'en'` / `data-ozl-skip` (ไม่ทำงานแล้ว ไม่ต้องตามลบ)
 - **ตอบเจ้าของเป็นภาษาไทย** ศัพท์เทคนิคให้อธิบายง่ายๆ
 - **Merge เองได้** — งานที่ทดสอบผ่านแล้ว: เปิด PR → merge เข้า `main` → รอ GitHub Pages deploy เสร็จ → แจ้งเจ้าของให้กด Ctrl+F5
   - **ยกเว้น** งานใหญ่/เสี่ยง (แตะ login, RLS, ข้อมูลเทรด, เปลี่ยนวิธีเก็บข้อมูล) → **ถามก่อนลงมือ**
@@ -34,7 +34,7 @@
 - **ไลบรารีจาก CDN ทุกตัวล็อกเวอร์ชัน + `integrity` (SRI)** จาก unpkg: React 18.3.1 (**production.min**), Babel, html2canvas 1.4.1, supabase-js 2.121.0 (app/login/onboarding/admin) · จะอัปเกรด: ติดตั้งเวอร์ชันนั้นจาก npm → `openssl dgst -sha384 -binary <ไฟล์> | base64` → แก้ทั้ง URL + hash + รายการ `CDN` ใน `sw.js` (ไฟล์ใน npm = ไฟล์ที่ unpkg เสิร์ฟ) · hash ผิด = ไลบรารีไม่โหลด แอปพัง → ทดสอบด้วย Playwright ก่อนเสมอ
 - แอปใช้ React 18 UMD + Babel standalone (JSX แปลงในเบราว์เซอร์) — แต่ละ `<script type="text/babel">` แยก scope → แชร์ของผ่าน `Object.assign(window, {...})`
 - Supabase: config ที่ `js/supabase-config.js` (มีแค่ URL + **anon key** ซึ่งเปิดเผยได้โดยออกแบบ ตัวกันจริงคือ RLS) · **ห้าม commit service key**
-- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v85`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
+- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v86`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
 
 ```
 index.html        หน้าแรก (ข่าว + ความรู้) — ไทยล้วน ไม่โหลด i18n
@@ -47,7 +47,8 @@ js/digest-core.js แกน Market Digest (JS ธรรมดา): ดึงข�
 js/hub.js         ตัวช่วยหน้าเว็บสาธารณะ (nav, แถวรายการ digest)
 app.html          แอปส่วนตัว (ต้องล็อกอิน) · js/app.jsx = shell/เมนู/route · styles.css = สไตล์แอป
 (js/digest.jsx    ลบแล้ว ธ.ค. 2026 — แอปไม่มีหน้า Market Digest · digest-core.js ยังโหลดในแอปเพื่อใช้ FBDigest.md ในหน้า ถาม AI)
-login.html        เข้าสู่ระบบ · onboarding.html = หน้าสมัคร (ปิดแล้ว: redirect ไป login)
+login.html        เข้าสู่ระบบ · onboarding.html = ปิดแล้ว เหลือแค่หน้า redirect ไป login (ลิงก์เก่า)
+(ลบแล้ว ธ.ค. 2026: upgrade.html · admin.html · guide.html · ไฟล์ preview · screens.js · js/i18n*.js)
 ```
 
 ## 3. Market Digest
@@ -80,7 +81,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 
 ## 5. แอป (app.html)
 
-- ล็อกอินด้วย Supabase · ข้อมูลเทรดซิงก์ตาราง `trades`, `daily_nlv` (ต่อ user) · `profiles` เก็บแผน Pro
+- ล็อกอินด้วย Supabase · ข้อมูลเทรดซิงก์ตาราง `trades`, `daily_nlv` (ต่อ user) · **ระบบ Pro/อัปเกรดเลิกแล้ว (ธ.ค. 2026)**: `window.IS_PRO = true` เสมอ ไม่อ่าน `profiles.is_pro` แล้ว (ตาราง `profiles` ยังอยู่ แอปยัง upsert แถวตอนล็อกอิน) · ไม่มีเพดานจำนวนเทรด · `n.pro` / `pro-badge` ใน `NAV` ไม่มีผลแล้ว
 - **ซิงก์ก้อนการตั้งค่า (แถว `__watchlist__` ใน `daily_nlv` = Watchlist + `settings` ทั้งหมด) — รวมก่อนเขียน (ธ.ค. 2026, store.jsx `flushWatch`)**: `sbSaveWatchlist()` ไม่ส่งทั้งก้อนทับแล้ว → หน่วง 300ms → อ่านแถวล่าสุด → `merge3(base, ของเครื่องนี้, ของ cloud)` (ส่วนที่เครื่องนี้ไม่ได้แก้ใช้ของ cloud · object ซ้อนรวมทีละ key · array เช่น `plans` = ชิ้นเดียว · Watchlist รวมทีละ id, id ชนกัน = ย้ายของเครื่องนี้ไป id ใหม่) → เขียนแบบมีเงื่อนไข `updated_at` เท่าตอนอ่าน (ถูกแทรก = อ่านใหม่ ≤4 รอบ แล้วค่อย upsert ตรง) · `base` เก็บใน localStorage `ozl_watch_base` (ของที่แก้ตอนออฟไลน์รวมตอน `initSync` / event `online`) · สำเนาก้อน cloud ก่อนถูกแก้ 5 ชุดใน `ozl_watch_backups` (ห่าง ≥10 นาที) · ล้างทั้งคู่ตอน logout/สลับบัญชี · **call site เดิมไม่ต้องแก้** (เรียก `Store.setSettings` ตามปกติ)
 - **ก้อนข้อมูลพอร์ต `__meta__<pid>` (ชื่อ + `portfolio` เงินสด/เงินตั้งต้น + `stocks` + `positions`) รวมก่อนเขียนแบบเดียวกัน** (`sbSaveMeta` → `flushMeta`, base ต่อพอร์ตใน localStorage `ozl_meta_base`): `portfolio` รวมทีละช่อง · `stocks`/`positions` รวมทีละ id (lots ในแต่ละ position = ชิ้นเดียว) · ช่องที่แถว cloud ไม่มี = ใช้ของเครื่องนี้ · `initSync` รวม 3 ทางเมื่อมี base (เดิม cloud ชนะ)
 - **ดึงข้อมูลใหม่เมื่อสลับกลับมา (store.jsx `refreshIfStale`)**: event `visibilitychange` / `focus` / `online` → ถ้าห่างจากซิงก์ครั้งก่อน > 60 วิ (`REFRESH_MS`, ทดสอบ override ด้วย `window.OZL_REFRESH_MS`) → ลองส่งของที่ค้าง/ล้มเหลวก่อน → รอว่าง → `initSync()` · **ไม่ดึงถ้ายังมีของในเครื่องที่ไม่ขึ้น cloud** (`failedWrites` / `pendingNew`) · `initSyncOnce` ทิ้งผลแล้วดึงใหม่ถ้าเครื่องนี้แก้ข้อมูลระหว่างดึง (`mutSeq`) · การเขียนทุกครั้งผ่าน `track()` (นับ `pendingWrites`, เก็บรายการที่ล้มเหลวไว้ลองใหม่)
@@ -178,6 +179,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 | #17 | หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (ค้นเว็บ) |
 | #18 | ค้นเว็บได้ 5 ครั้ง/คำถาม (ปรับได้ด้วย `FILLBOOK_AI_MAX_SEARCHES`) + สั่งให้ค้นอย่างคุ้ม
 | #19 | ปุ่มแชร์ Facebook · X · Threads · คัดลอกลิงก์ ในหน้าอ่าน Market Digest สาธารณะ |
+| #71 | ลบของเก่า: ระบบ Pro/หน้าอัปเกรด · คำแปลอังกฤษ · หน้าสมัคร (เหลือ redirect) · admin.html · guide.html · ไฟล์ preview |
 | #70 | สรุปผลรายเดือน + "ทำตามแผนไหม" ในหน้าบันทึกบทเรียน (ผลจริงเทียบแผนที่ตั้งตอนเข้า · ฝืนข้อแดง · แยกกลยุทธ์/ธีม) |
 | #69 | ข้อมูลพอร์ต (เงินสด · เงินตั้งต้น · หุ้นที่ถือ) รวมก่อนเขียน — 2 เครื่องไม่ทับกัน (ครบ 3 ขั้นของงานซิงก์) |
 | #68 | CLAUDE.md: แก้เลข PR |
@@ -226,4 +228,4 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 | #20 | กลยุทธ์ใหม่ "Bull Call Spread" (debit vertical: ขาขาย Call สูง / ขาซื้อ Call ต่ำ) · แก้ prefill จากหน้าเช็คก่อนเทรดให้ Bear Call ได้ขาซื้อสูงกว่า |
 
 - ผู้สมัครเก่า (ต.ค. 2026): คนนอก 3 คน สมัครแล้วไม่ได้ใช้ · บัญชีทดสอบลบแล้ว · Supabase ปิด "Allow new users to sign up" แล้ว
-- ถ้าจะเปิดรับสมัครอีก: เปิดใน Supabase Auth + ลบบรรทัด redirect ใน `onboarding.html`
+- ถ้าจะเปิดรับสมัครอีก: เปิดใน Supabase Auth + ต้องทำหน้าสมัครใหม่ (หน้าเดิมลบแล้ว — ดูได้จาก git history ก่อน PR #71)
