@@ -33,7 +33,7 @@
 - โดเมน `fillbookapp.com` ซื้อผ่าน **Netlify** (ราว มิ.ย. 2026) — ต่ออายุ + จัดการ DNS ที่ Netlify (Domains) · เว็บเสิร์ฟจาก GitHub Pages · ห้ามลบ DNS record ที่ชี้ไป GitHub Pages
 - แอปใช้ React 18 UMD + Babel standalone (JSX แปลงในเบราว์เซอร์) — แต่ละ `<script type="text/babel">` แยก scope → แชร์ของผ่าน `Object.assign(window, {...})`
 - Supabase: config ที่ `js/supabase-config.js` (มีแค่ URL + **anon key** ซึ่งเปิดเผยได้โดยออกแบบ ตัวกันจริงคือ RLS) · **ห้าม commit service key**
-- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v79`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
+- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v80`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
 
 ```
 index.html        หน้าแรก (ข่าว + ความรู้) — ไทยล้วน ไม่โหลด i18n
@@ -95,6 +95,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 - threshold ของ debit/long/ธีม อยู่ใน `settings.checklist` (merge กับ `FBChecklist.DEFAULTS`) · CREDIT ใช้ `planRiskPct / planTickerPct / planMinIVR` เดิม
 - ข้อมูลตลาด (ราคาหุ้น ดึงจาก `quote` อัตโนมัติ · bid/ask/IVR/IV perc/delta) **กรอกเอง** — ว่าง = "ไม่มีข้อมูล" · ราคา limit ว่าง = ใช้ mid
 - sev `note` (ฟ้า) = ข้อมูล ไม่นับใน "x/y ผ่าน" · ปุ่มยืนยัน: แผนออกต้องครบ + มีข้อแดงต้องพิมพ์เหตุผล → แผนเก็บใน `settings.plans` (type, type_override, thesis, invalidation, earnPlan, redReason, checks) · "เปิดเป็นเทรด" ใส่แผนทั้งหมดลง openNote
+- กล่อง **"โน้ตการเทรด"** ใต้การ์ด "ไม้ที่กำลังจะเปิด" (`PlanNotes` ใน plan.jsx): เจ้าของพิมพ์กฎ/บทเรียนเอง เก็บ `settings.planNotes` (Markdown แสดงผ่าน `FBDigest.md`) · **ห้ามใส่เนื้อหาโน้ตในโค้ด** (มีอีเมลเจ้าของ · repo public)
 - ทดสอบ: TC1–TC4 ใน spec ผ่าน · TC3 (CSP) แถวเดิมเหมือนเดิมทุกข้อ (เพิ่มแค่ 2 แถวธีม)
 
 ## 5.0.1 มูลค่าหุ้น (valuation.js + valuation.jsx)
@@ -163,6 +164,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 | #17 | หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (ค้นเว็บ) |
 | #18 | ค้นเว็บได้ 5 ครั้ง/คำถาม (ปรับได้ด้วย `FILLBOOK_AI_MAX_SEARCHES`) + สั่งให้ค้นอย่างคุ้ม
 | #19 | ปุ่มแชร์ Facebook · X · Threads · คัดลอกลิงก์ ในหน้าอ่าน Market Digest สาธารณะ |
+| #63 | กล่อง "โน้ตการเทรด" (กฎที่ใช้ร่วมกัน + บทเรียน) ในหน้าเช็คก่อนเทรด แก้ได้ในแอป เก็บใน settings |
 | #62 | เอาหน้า Market Digest ออกจากแอป (เมนู · การ์ดบน Dashboard · ฉบับส่วนตัว 🔒) — อ่านที่หน้าเว็บสาธารณะแทน · หลังบ้าน `options-digest` เลิกเขียน `private_digests` |
 | #61 | CLAUDE.md: บันทึกส่วน "🌏 บอนด์ · น้ำมัน · ทอง · ไทย" ในสรุปเช้า (แก้ที่ repo `options-digest` PR #1) |
 | #60 | ปุ่ม "โหลดฉบับเก่ากว่า" ท้ายรายการ Market Digest สาธารณะ (ทีละ 60 ฉบับ) |

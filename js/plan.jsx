@@ -62,6 +62,41 @@
     return { targetPct: 50, stopMult: 2, closeDte: 21 };
   }
 
+  // ---- โน้ตการเทรด (กฎที่ใช้ร่วมกัน + บทเรียน) ------------------------
+  // เก็บใน settings.planNotes (ซิงก์ผ่านแถว __watchlist__) — ไม่ใส่ในโค้ด เพราะ repo public
+  function PlanNotes() {
+    const settings = window.useSettings();
+    const saved = settings.planNotes || '';
+    const [edit, setEdit] = useState(null);   // null = โหมดอ่าน · string = กำลังแก้
+    const save = () => { window.Store.setSettings({ planNotes: (edit || '').trim() }); setEdit(null); };
+    const html = saved && window.FBDigest ? window.FBDigest.md(saved) : '';
+    return (
+      <Card>
+        <div className="card-head">
+          <Icon name="book" size={16} style={{ color: 'var(--accent-2)' }} />
+          <div className="card-title">โน้ตการเทรด</div>
+          {edit == null && <button className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto' }} onClick={() => setEdit(saved)}><Icon name="edit" size={13} /> แก้ไข</button>}
+        </div>
+        {edit != null ? (
+          <>
+            <textarea className="input" rows="12" autoFocus style={{ width: '100%', resize: 'vertical', fontFamily: 'inherit', fontSize: 13.5, lineHeight: 1.6 }}
+              value={edit} onChange={e => setEdit(e.target.value)}
+              placeholder={'**กฎที่ใช้ร่วมกัน**\n- ...\n\n**บทเรียน**\n- ...'} />
+            <div className="faint" style={{ fontSize: 11.5, margin: '6px 0 10px' }}>ขึ้นบรรทัดด้วย "- " = ข้อย่อย · **ตัวหนา** = หัวข้อ · เก็บในบัญชี ตามไปทุกเครื่อง</div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button className="btn btn-primary" onClick={save}>บันทึก</button>
+              <button className="btn" onClick={() => setEdit(null)}>ยกเลิก</button>
+            </div>
+          </>
+        ) : html ? (
+          <div className="md plan-notes" dangerouslySetInnerHTML={{ __html: html }} />
+        ) : (
+          <div className="faint" style={{ fontSize: 13 }}>ยังไม่มีโน้ต — กด "แก้ไข" แล้ววางกฎ/บทเรียนที่อยากเห็นทุกครั้งก่อนเปิดไม้</div>
+        )}
+      </Card>
+    );
+  }
+
   function PlanPage() {
     const state = window.useStore();
     const settings = window.useSettings();
@@ -291,6 +326,7 @@
     return (
       <div className="content">
         <div className="plan-grid">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
           <Card>
             <div className="card-head"><Icon name="shield" size={16} style={{ color: 'var(--accent-2)' }} /><div className="card-title">ไม้ที่กำลังจะเปิด</div></div>
             <div className="form-grid">
@@ -365,6 +401,8 @@
               </Field>
             </div>
           </Card>
+          <PlanNotes />
+          </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14, minWidth: 0 }}>
             <Card style={{ borderColor: verdict.c + '66', background: `linear-gradient(180deg,${verdict.c}14,transparent 70%)` }}>
