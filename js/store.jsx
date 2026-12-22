@@ -10,7 +10,7 @@
   // Pro status is read per-user from profiles.is_pro (set manually in Supabase) and
   // controls the feature gates / badge / trade-limit — unchanged. Cloud sync, however,
   // is FREE for every signed-in account (see Store.enableCloud) and is NOT gated on Pro.
-  window.IS_PRO = false;          // gated: flipped to true per-user from profiles.is_pro (set manually in Supabase)
+  window.IS_PRO = true;           // แอปใช้คนเดียวแล้ว (ธ.ค. 2026 เลิกระบบ Pro/อัปเกรด) — ทุกฟีเจอร์เปิดเสมอ
   window.FREE_TRADE_LIMIT = 20;   // free-tier cap (enforced while IS_PRO is false)
 
   // Backend is LIVE when Supabase is configured (js/supabase-config.js) and a
@@ -1085,13 +1085,6 @@
           cloudOn = true;
           setSyncStatus('syncing');
           initSync();              // pull + merge (uploads local data on first sync if cloud empty)
-          // resolve plan for feature gates / badge only (does not affect sync)
-          client.from('profiles').select('is_pro, plan, expires_at').eq('id', u.id).maybeSingle().then(({ data: p }) => {
-            const active = !!(p && p.is_pro && (!p.expires_at || new Date(p.expires_at) > new Date()));
-            window.IS_PRO = active;
-            window.OZL_PLAN = active ? (p && p.plan ? p.plan : 'pro') : 'free';
-            notify();
-          }).catch(() => { notify(); });
           notify();
         }).catch(() => { setSyncStatus('idle'); });
       } catch (e) { setSyncStatus('idle'); }
@@ -1099,8 +1092,6 @@
     disableCloud() {
       sb = stubSb;
       cloudOn = false;
-      window.IS_PRO = false;
-      window.OZL_PLAN = 'free';
       // clear the local cache on logout so the next account (or an anonymous
       // session) in this same browser never inherits the previous user's data.
       try { localStorage.removeItem(OWNER_KEY); } catch (e) {}

@@ -86,7 +86,6 @@
           <span style={{ fontSize: 9.5, fontWeight: 700, padding: '2px 6px', borderRadius: 5, letterSpacing: '.4px', flexShrink: 0, background: pro ? 'var(--accent-soft)' : 'var(--surface-3)', color: pro ? 'var(--accent-2)' : 'var(--text-faint)', border: '1px solid ' + (pro ? 'var(--accent-line)' : 'var(--border)') }}>{pro ? 'PRO' : 'FREE'}</span>
           <button className="btn btn-ghost btn-sm" style={{ padding: '3px 8px', fontSize: 10.5 }} onClick={logout}>ออก</button>
         </div>
-        {!pro && <a href="upgrade.html" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, margin: '0 8px 8px', padding: '7px', borderRadius: 8, fontSize: 12, fontWeight: 600, color: '#fff', background: 'linear-gradient(180deg,var(--accent-2),var(--accent))', textDecoration: 'none' }}><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 16L3 5l5.5 4L12 4l3.5 5L21 5l-2 11z"/></svg>อัปเกรดเป็น Pro</a>}
       </div>
     );
   }
@@ -241,35 +240,6 @@
     "fontset": "plex"
   }/*EDITMODE-END*/;
 
-  // Freemium gate — shows the feature blurred behind a Pro lock.
-  function ProGate({ title, th, desc, children }) {
-    const goPricing = () => { try { window.location.href = 'upgrade.html'; } catch (e) {} };
-    return (
-      <div style={{ position: 'relative', height: '100%', overflow: 'hidden' }}>
-        <div style={{ filter: 'blur(7px) saturate(0.7)', opacity: 0.45, pointerEvents: 'none', userSelect: 'none', height: '100%', overflow: 'hidden' }} aria-hidden="true">
-          {children}
-        </div>
-        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 24, background: 'radial-gradient(600px 320px at 50% 30%, rgba(59,130,246,0.12), transparent 70%)' }}>
-          <div style={{ textAlign: 'center', maxWidth: 460, background: 'var(--surface, #11151d)', border: '1px solid var(--accent-line, rgba(59,130,246,0.42))', borderRadius: 20, padding: '40px 36px', boxShadow: '0 40px 90px -50px rgba(0,0,0,0.9)' }}>
-            <div style={{ width: 64, height: 64, margin: '0 auto 20px', borderRadius: 16, display: 'grid', placeItems: 'center', background: 'var(--accent-soft, rgba(59,130,246,0.14))', border: '1px solid var(--accent-line, rgba(59,130,246,0.42))' }}>
-              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="var(--accent-2, #60a5fa)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
-            </div>
-            <span style={{ display: 'inline-block', fontSize: 11, fontWeight: 700, letterSpacing: '0.6px', color: '#fff', background: 'linear-gradient(180deg,#60a5fa,#3b82f6)', borderRadius: 99, padding: '4px 13px', marginBottom: 16 }}>PRO</span>
-            <h2 style={{ fontSize: 24, fontWeight: 700, letterSpacing: '-0.4px', margin: '0 0 6px' }}>{title}</h2>
-            <div style={{ color: 'var(--text-dim, #97a2b3)', fontSize: 14, marginBottom: 18 }}>{th}</div>
-            <p style={{ color: 'var(--text-dim, #97a2b3)', fontSize: 14.5, lineHeight: 1.6, margin: '0 0 26px' }}>
-              {desc || 'สรุปผลรายสัปดาห์อัตโนมัติ + ติดตามพอร์ต LEAP แบบเจาะลึก พร้อม WoW, unrealized P/L และข้อความสรุปพร้อมแชร์ — ปลดล็อกด้วยแพ็กเกจ Pro'}
-            </p>
-            <button className="btn btn-primary" style={{ width: '100%', justifyContent: 'center', padding: '13px', fontSize: 15.5 }} onClick={goPricing}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" style={{ marginRight: 8 }}><path d="M5 16L3 5l5.5 4L12 4l3.5 5L21 5l-2 11H5z"/></svg>
-              อัปเกรดเป็น Pro
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   // โลโก้ Fillbook (ใช้ทั้งแถบเมนูซ้ายบนคอม และปุ่มกลับหน้าหลักบนมือถือ)
   const BRAND_SVG = '<svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbTm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1f3c72"/><stop offset="1" stop-color="#0a0d13"/></linearGradient><linearGradient id="fbPm" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#37c684"/><stop offset="1" stop-color="#1f9d62"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="#0a0d13"/><rect width="64" height="64" rx="15" fill="url(#fbTm)"/><path d="M32 27 C27 23.8 20 23.8 16 25.7 L16 45 C20 43.1 27 43.1 32 46.3 Z" fill="#3b82f6"/><path d="M32 27 C37 23.8 44 23.8 48 25.7 L48 45 C44 43.1 37 43.1 32 46.3 Z" fill="#2b62b8"/><path d="M20 31.5 L28.5 30.2" stroke="#2a63b8" stroke-width="1.5" stroke-linecap="round"/><path d="M20 35 L27 33.9" stroke="#2a63b8" stroke-width="1.5" stroke-linecap="round"/><path d="M20 38.5 L28.5 37.3" stroke="#2a63b8" stroke-width="1.5" stroke-linecap="round"/><polyline points="35,39 38.5,36.5 41.5,38 46,32.5" fill="none" stroke="#37c684" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/><circle cx="46" cy="32.5" r="1.7" fill="#bdf0d4"/><g transform="rotate(40 35 39)"><rect x="31.7" y="13" width="6.4" height="19" rx="3.2" fill="url(#fbPm)"/><rect x="31.7" y="15.3" width="6.4" height="2.8" fill="#1f9d62"/><path d="M31.8 31.5 L38 31.5 L34.9 39 Z" fill="#bdf0d4"/><path d="M34 34.6 L35.8 34.6 L34.9 39 Z" fill="#0c3a25"/></g></svg>';
   // สำเนาสำหรับมือถือ: เปลี่ยน id ของ gradient ไม่ให้ซ้ำกับโลโก้ในแถบเมนูซ้าย (ที่ถูกซ่อนบนมือถือ)
@@ -333,7 +303,7 @@
     else if (route === 'ibkr' && window.IBKRPage) Page = <window.IBKRPage />;
     else if (route === 'journal') Page = <window.JournalPage />;
     else if (route === 'ai' && window.AIChatPage) Page = <window.AIChatPage />;
-    else if (route === 'weekly') Page = window.IS_PRO ? <window.WeeklyPage /> : <ProGate title="Weekly Analysis + LEAP Tracker" th="วิเคราะห์รายสัปดาห์ + ติดตาม LEAP"><window.WeeklyPage /></ProGate>;
+    else if (route === 'weekly') Page = <window.WeeklyPage />;
     else if (route === 'fund') Page = isPartnerAcct ? <window.FundPage /> : <window.DashboardPage variant={variant} />;
     else if (route === 'watchlist') Page = wlOwner ? <window.WatchlistPage /> : <window.DashboardPage variant={variant} />;
     else Page = <window.DashboardPage variant={variant} />;
