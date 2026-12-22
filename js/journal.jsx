@@ -163,6 +163,133 @@
     );
   }
 
+  // ---- รายงานรายเดือน: ตัวเลข + "ทำตามแผนไหม" (คิดใน js/monthly.js) ----------
+  const CLS_C = { target: '#37c684', stop: '#60a5fa', early: '#d8a229', over: '#e5484d', na: 'var(--text-faint)' };
+  const TH_MONTH = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+  const monthLabel = k => TH_MONTH[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4);
+  function MonthReport({ trades }) {
+    const T = window.TL, M = window.FBMonthly;
+    const settings = window.useSettings();
+    const list = useMemo(() => M.months(trades), [trades]);
+    const [month, setMonth] = useState(null);
+    const cur = month && list.includes(month) ? month : list[0];
+    const r = useMemo(() => cur ? M.report(trades, cur, { plans: settings.plans, themeGroups: (settings.checklist || {}).themeGroups }) : null,
+      [trades, cur, settings.plans, settings.checklist]);
+    if (!r) return <Card><div className="faint" style={{ fontSize: 13 }}>ยังไม่มีไม้ออปชั่นที่ปิดแล้ว</div></Card>;
+    const k = r.kpi, a = r.adherence;
+    const lbl = t => `${t.ticker} ${t.strategy}${t.strike != null ? ' $' + t.strike : ''}`;
+    const delta = (now, was, fmt) => was == null ? null : <span className="faint" style={{ fontSize: 10.5 }}> เดือนก่อน {fmt(was)}</span>;
+    const Stat = ({ l, v, sub, color }) => (
+      <div className="pstat"><div className="l">{l}</div><div className="v num" style={color ? { color } : null}>{v}</div>{sub && <div className="faint" style={{ fontSize: 10.5, marginTop: 2 }}>{sub}</div>}</div>
+    );
+    const Break = ({ title, rows }) => (
+      <div className="mrep-col">
+        <div className="section-label" style={{ marginTop: 0 }}>{title}</div>
+        {rows.map(g => (
+          <div key={g.key} className="mrep-row">
+            <span className="mrep-name">{g.key}</span>
+            <span className="faint num" style={{ fontSize: 11.5 }}>{g.n} ไม้ · ชนะ {T.fmtPct(g.winRate, 0)}</span>
+            <span className="num" style={{ fontWeight: 600, minWidth: 70, textAlign: 'right' }}><PL value={g.net} /></span>
+          </div>
+        ))}
+      </div>
+    );
+    const pctTxt = j => j.pct == null ? '' : (j.type === 'CREDIT' ? `เก็บพรีเมียม ${Math.round(j.pct)}%` : `${j.pct >= 0 ? '+' : ''}${Math.round(j.pct)}% ของที่จ่าย`);
+    return (
+      <>
+        <div className="mrep-months">
+          {list.slice(0, 12).map(m => <button key={m} className={'jchip' + (m === cur ? ' on' : '')} onClick={() => setMonth(m)}>{monthLabel(m)}</button>)}
+        </div>
+
+        <Card style={{ marginBottom: 14 }}>
+          <div className="card-head"><Icon name="daily" size={16} style={{ color: 'var(--accent-2)' }} /><div className="card-title">ผลเดือน {monthLabel(cur)}</div><span className="faint" style={{ marginLeft: 'auto', fontSize: 11.5 }}>นับไม้ออปชั่นที่ปิดในเดือนนี้</span></div>
+          <div className="mrep-kpis">
+            <Stat l="กำไร/ขาดทุนสุทธิ" v={<PL value={k.net} />} sub={r.prev ? delta(k.net, r.prev.net, v => T.fmtMoneyP(v, 0)) : null} />
+            <Stat l="จำนวนไม้" v={k.n} sub={`ชนะ ${k.wins} · แพ้ ${k.losses}`} />
+            <Stat l="Win rate" v={T.fmtPct(k.winRate, 0)} sub={r.prev ? delta(k.winRate, r.prev.winRate, v => T.fmtPct(v, 0)) : null} />
+            <Stat l="กำไรเฉลี่ยไม้ที่ชนะ" v={k.wins ? T.fmtMoneyP(k.avgWin, 0) : '—'} color="var(--pos-bright)" />
+            <Stat l="ขาดทุนเฉลี่ยไม้ที่แพ้" v={k.losses ? T.fmtMoneyP(k.avgLoss, 0) : '—'} color="var(--neg-bright)" />
+            <Stat l="Profit factor" v={k.profitFactor != null ? k.profitFactor.toFixed(2) : '—'} sub="กำไรรวม ÷ ขาดทุนรวม (>1 = บวก)" />
+          </div>
+          {(k.best || k.worst) && (
+            <div className="faint" style={{ fontSize: 12, marginTop: 12, lineHeight: 1.7 }}>
+              {k.best && (+k.best.pl || 0) > 0 && <div>ไม้ที่ดีที่สุด: <b style={{ color: 'var(--text)' }}>{lbl(k.best)}</b> <PL value={k.best.pl} /></div>}
+              {k.worst && (+k.worst.pl || 0) < 0 && <div>ไม้ที่แย่ที่สุด: <b style={{ color: 'var(--text)' }}>{lbl(k.worst)}</b> <PL value={k.worst.pl} /></div>}
+            </div>
+          )}
+        </Card>
+
+        <Card style={{ marginBottom: 14 }}>
+          <div className="card-head"><Icon name="shield" size={16} style={{ color: 'var(--accent-2)' }} /><div className="card-title">ทำตามแผนไหม</div></div>
+          {!a.withPlan ? (
+            <div className="faint" style={{ fontSize: 13 }}>เดือนนี้ไม่มีไม้ที่บันทึกแผนไว้ ({a.noPlan} ไม้ไม่มีแผน) — ไม้ที่กด "ยืนยัน" ในหน้าเช็คก่อนเทรดจะถูกนำมาเทียบที่นี่</div>
+          ) : (
+            <>
+              <div className="mrep-big">
+                <span className="num" style={{ color: a.judged && a.inPlan / a.judged >= 0.7 ? '#37c684' : '#d8a229' }}>{a.judged ? Math.round(a.inPlan / a.judged * 100) + '%' : '—'}</span>
+                <div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>ปิดตามแผน {a.inPlan} จาก {a.judged} ไม้ที่เทียบได้</div>
+                  <div className="faint" style={{ fontSize: 11.5 }}>ตามแผน = ถึงเป้ากำไร หรือขาดทุนไม่เกินกรอบที่ตั้งไว้ · มีแผน {a.withPlan} ไม้ · ไม่มีแผน {a.noPlan} ไม้</div>
+                </div>
+              </div>
+              <div className="mrep-bars">
+                {['target', 'stop', 'early', 'over'].map(c => (
+                  <div key={c} className="mrep-bar">
+                    <span className="dot" style={{ background: CLS_C[c] }} />
+                    <span style={{ flex: 1 }}>{M.CLS_LABEL[c]}</span>
+                    <b className="num">{a.count[c]}</b>
+                  </div>
+                ))}
+              </div>
+              {(a.over.length > 0 || a.early.length > 0 || a.late.length > 0) && (
+                <div className="mrep-list">
+                  {a.over.map(x => <div key={'o' + x.t.id}><span className="dot" style={{ background: CLS_C.over }} /><b>{lbl(x.t)}</b> ขาดทุนเกินแผน — {x.j.type === 'CREDIT' ? `ขาดทุน ${(-x.j.pct / 100).toFixed(1)}× ของพรีเมียม (แผน ${x.plan.stopMult}×)` : `เหลือ ${Math.round(100 + x.j.pct)}% ของที่จ่าย (แผน stop ที่ ${x.plan.stopValuePct}%)`} <PL value={x.t.pl} /></div>)}
+                  {a.early.map(x => <div key={'e' + x.t.id}><span className="dot" style={{ background: CLS_C.early }} /><b>{lbl(x.t)}</b> ปิดก่อนถึงเป้า — {pctTxt(x.j)} (เป้า {x.plan.targetPct}%) <PL value={x.t.pl} /></div>)}
+                  {a.late.map(x => <div key={'l' + x.t.id}><span className="dot" style={{ background: '#d8a229' }} /><b>{lbl(x.t)}</b> ถือเลยกำหนด — ปิดตอนเหลือ {x.j.dteAtClose} วัน (แผนให้{x.j.type === 'CREDIT' ? 'ปิด' : 'ทบทวน'}ที่ {x.j.type === 'CREDIT' ? x.plan.closeDte : x.plan.reviewDte} DTE)</div>)}
+                </div>
+              )}
+            </>
+          )}
+
+          <div className="section-label" style={{ marginTop: 18 }}>ไม้ที่ฝืนข้อแดงในเช็คลิสต์</div>
+          {a.red.length ? (
+            <div className="mrep-list">
+              {a.red.map(x => <div key={'r' + x.t.id}><span className="dot" style={{ background: CLS_C.over }} /><b>{lbl(x.t)}</b> <span className="faint">({x.plan.redRules.join(', ') || 'ข้อแดง'})</span> <PL value={x.t.pl} /></div>)}
+            </div>
+          ) : <div className="faint" style={{ fontSize: 12.5 }}>เดือนนี้ไม่มีไม้ที่ปิดแล้วซึ่งเปิดทั้งที่มีข้อแดง</div>}
+          {(r.redAll.n > 0 || r.cleanAll.n > 0) && (
+            <div className="mrep-cmp">
+              <div><div className="l">ฝืนข้อแดง (ทุกเดือน)</div><div className="num v">{r.redAll.n ? `${r.redAll.n} ไม้ · ชนะ ${T.fmtPct(r.redAll.winRate, 0)} · เฉลี่ย ${T.fmtMoneyP(r.redAll.avg, 0)}` : 'ยังไม่มี'}</div></div>
+              <div><div className="l">ไม่ฝืน (ทุกเดือน)</div><div className="num v">{r.cleanAll.n ? `${r.cleanAll.n} ไม้ · ชนะ ${T.fmtPct(r.cleanAll.winRate, 0)} · เฉลี่ย ${T.fmtMoneyP(r.cleanAll.avg, 0)}` : 'ยังไม่มี'}</div></div>
+            </div>
+          )}
+
+          <div className="section-label" style={{ marginTop: 18 }}>ที่รีวิวเองไว้</div>
+          <div className="faint" style={{ fontSize: 12.5 }}>
+            ตามแผน {r.self['ตามแผน']} · ออกนอกแผน {r.self['ออกนอกแผน']} · ไม่มีแผน {r.self['ไม่มีแผน']}
+            {r.pendingReview > 0 && <span style={{ color: '#d8a229' }}> · ยังไม่ได้รีวิว {r.pendingReview} ไม้</span>}
+          </div>
+        </Card>
+
+        <Card style={{ marginBottom: 14 }}>
+          <div className="mrep-cols">
+            <Break title="แยกตามกลยุทธ์" rows={r.byStrategy} />
+            <Break title="แยกตามธีม" rows={r.byTheme} />
+          </div>
+        </Card>
+
+        {r.lessons.length > 0 && (
+          <Card style={{ marginBottom: 14 }}>
+            <div className="card-head"><Icon name="book" size={16} style={{ color: 'var(--accent-2)' }} /><div className="card-title">บทเรียนที่จดไว้เดือนนี้</div></div>
+            <div className="mrep-list">
+              {r.lessons.map(x => <div key={'ls' + x.t.id}><b>{x.t.ticker}</b> <span className="faint">{T.fmtDateShort(x.t.closeDate)}</span> — {x.text}</div>)}
+            </div>
+          </Card>
+        )}
+      </>
+    );
+  }
+
   function JournalPage() {
     const state = window.useStore();
     const T = window.TL;
@@ -265,9 +392,10 @@
           </div>
         )}
 
+        {tab === 'month' && window.FBMonthly && <MonthReport trades={state.trades} />}
         {tab === 'month' && (
           <Card pad={false}>
-            <div className="card-pad card-head" style={{ marginBottom: 0 }}><Icon name="daily" size={16} style={{ color: 'var(--accent-2)' }} /><div className="card-title">ผลรายเดือน</div></div>
+            <div className="card-pad card-head" style={{ marginBottom: 0 }}><Icon name="daily" size={16} style={{ color: 'var(--accent-2)' }} /><div className="card-title">เทียบทุกเดือน</div></div>
             <div className="tbl-wrap">
               <table className="tbl">
                 <thead><tr><th>เดือน</th><th className="r">ไม้</th><th className="r">Win</th><th className="r">P/L</th><th className="r">เฉลี่ย/ไม้</th><th>เหตุผลปิดที่พบมากสุด</th></tr></thead>
