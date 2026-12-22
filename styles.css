@@ -896,3 +896,22 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.5; }
 .aichat-hist-t{flex:1;min-width:0;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .aichat-hist-d{font-size:11.5px;white-space:nowrap}
 .aichat-hist-input{flex:1;min-width:0;font-size:13.5px;padding:6px 8px}
+
+/* ---------- รายงานรายเดือน (journal.jsx MonthReport) ---------- */
+.mrep-months{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.mrep-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mrep-big{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.mrep-big>span{font-size:34px;font-weight:700;line-height:1}
+.mrep-bars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px;font-size:12.5px}
+.mrep-bar{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)}
+.mrep-bar .dot,.mrep-list .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;display:inline-block}
+.mrep-list{display:flex;flex-direction:column;gap:7px;font-size:12.5px;line-height:1.55;margin-top:12px}
+.mrep-list .dot{margin-right:7px}
+.mrep-cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.mrep-cmp>div{background:var(--surface-2,rgba(255,255,255,.03));border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.mrep-cmp .l{font-size:11px;color:var(--text-faint);margin-bottom:3px}
+.mrep-cmp .v{font-size:12.5px}
+.mrep-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.mrep-row{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--border);font-size:13px}
+.mrep-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:700px){.mrep-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.mrep-bars,.mrep-cmp,.mrep-cols{grid-template-columns:1fr}.mrep-cols{gap:16px}.mrep-row{flex-wrap:wrap}.mrep-name{flex-basis:100%}}

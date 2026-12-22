@@ -34,7 +34,7 @@
 - **ไลบรารีจาก CDN ทุกตัวล็อกเวอร์ชัน + `integrity` (SRI)** จาก unpkg: React 18.3.1 (**production.min**), Babel, html2canvas 1.4.1, supabase-js 2.121.0 (app/login/onboarding/admin) · จะอัปเกรด: ติดตั้งเวอร์ชันนั้นจาก npm → `openssl dgst -sha384 -binary <ไฟล์> | base64` → แก้ทั้ง URL + hash + รายการ `CDN` ใน `sw.js` (ไฟล์ใน npm = ไฟล์ที่ unpkg เสิร์ฟ) · hash ผิด = ไลบรารีไม่โหลด แอปพัง → ทดสอบด้วย Playwright ก่อนเสมอ
 - แอปใช้ React 18 UMD + Babel standalone (JSX แปลงในเบราว์เซอร์) — แต่ละ `<script type="text/babel">` แยก scope → แชร์ของผ่าน `Object.assign(window, {...})`
 - Supabase: config ที่ `js/supabase-config.js` (มีแค่ URL + **anon key** ซึ่งเปิดเผยได้โดยออกแบบ ตัวกันจริงคือ RLS) · **ห้าม commit service key**
-- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v84`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
+- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v85`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
 
 ```
 index.html        หน้าแรก (ข่าว + ความรู้) — ไทยล้วน ไม่โหลด i18n
@@ -132,6 +132,14 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 - **NLV รายวัน (ธ.ค. 2026):** Flex Query ต้องมีหัวข้อ "Net Asset Value (NAV) in Base" → `<EquitySummaryByReportDateInBase>` (`reportDate`, `total`, `cash`) · ฟังก์ชัน `buildNlv` เก็บเป็นแถว `kind='nlv'` ใน `ibkr_imports` (`group_key` = `nlv:<บัญชี>:<วันที่>`, payload `{account, nlv, realized, cash}`) · Realized ของวัน = ผลรวม `fifoPnlRealized` ของเทรดวันนั้น (0 = null) · ไม่กรองด้วย `IBKR_SYNC_FROM` · วันที่ = **วันตลาดอเมริกา** (เจ้าของกรอกแบบนี้อยู่แล้ว) · หน้า #ibkr ไม่แสดงแถว nlv · กล่อง `IBKRNlvImport` บนสุดของหน้า Daily NLV: กด "นำเข้าทั้งหมด" ครั้งเดียวลงทุกพอร์ตตาม `settings.ibkrAccounts` (`Store.upsertDailyFor(pid, recs)`) → **แทนเฉพาะ NLV + Realized** (โน้ต/ฝาก-ถอนเดิมอยู่ · ไม่แตะ totalDeposit) → status confirmed · "ข้าม" = dismissed
 - ทดสอบ: ไฟล์ตัวอย่างจริง 30 วัน (39 executions → 24 ร่าง จับกลยุทธ์ถูกหมด) · **ห้าม commit ไฟล์ XML จริง** (มีเลขบัญชี)
 
+## 5.0.4 สรุปผลรายเดือน + "ทำตามแผนไหม" (monthly.js + journal.jsx `MonthReport`)
+
+- อยู่ในหน้า `#journal` แท็บ "สรุปรายเดือน" (เลือกเดือนด้วยปุ่ม · ตาราง "เทียบทุกเดือน" เดิมอยู่ท้าย) · **ตัวเลขทุกตัวคิดจากข้อมูลเทรดตรงๆ ไม่ผ่าน AI** (ขั้น ④ ของแผน IBKR — ส่วน AI เขียนสรุปยังไม่ทำ)
+- `window.FBMonthly.report(trades, 'YYYY-MM', { plans, themeGroups })` (ฟังก์ชันล้วน) นับ**ไม้ออปชั่นที่ปิดในเดือนนั้น** (ตาม `closeDate`): KPI (net, win rate, กำไร/ขาดทุนเฉลี่ย, profit factor, เทียบเดือนก่อน) · แยกตามกลยุทธ์/ธีม · บทเรียนจากรีวิว
+- **แผนของแต่ละไม้** (`planOf`): จับคู่ `settings.plans` (ticker + expiry + strike + strategy) → ไม่เจอ = อ่านจาก `openNote` ด้วย regex ตามรูปแบบที่ `planNote()` ใน trades.jsx เขียน (**ถ้าแก้ข้อความใน `planNote` ต้องแก้ `planFromNote` ใน monthly.js ด้วย**) · ไม้ที่นำเข้าจาก IBKR โดยไม่ผ่านเช็คก่อนเทรด = "ไม่มีแผน"
+- **ตัดสิน** (`judge`): CREDIT → % พรีเมียมที่เก็บได้ `(entry−exit)/entry` · ถึงเป้า = ≥ เป้า −5 จุด · ขาดทุนในกรอบ = ขาดทุน ≤ `stopMult` × พรีเมียมที่รับ (+10%) · LONG_OPTION → % กำไรเทียบที่จ่าย · DEBIT_SPREAD → % ของกำไรสูงสุด (กว้าง − ที่จ่าย) · stop ของ debit/long = มูลค่าเหลือ ≥ `stopValuePct` −10 จุด · "ถือเลยกำหนด" = DTE ตอนปิด < `closeDte` (CREDIT) / `reviewDte` · "ตามแผน" = ถึงเป้า + ขาดทุนในกรอบ
+- ฝืนข้อแดง vs ไม่ฝืน เทียบ**ทุกเดือนรวมกัน** (เดือนเดียวตัวอย่างน้อย)
+
 ## 5.1 AI (กลุ่ม fillbook — ใช้ร่วมกับแอปอื่นของเจ้าของได้)
 
 - แอปเรียก **Edge Function `fillbook-ai`** เท่านั้น (`supabase/functions/fillbook-ai/index.ts` — วางใน Supabase Dashboard เอง) · **ห้ามใส่ API key ในโค้ด**
@@ -170,6 +178,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = หน�
 | #17 | หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (ค้นเว็บ) |
 | #18 | ค้นเว็บได้ 5 ครั้ง/คำถาม (ปรับได้ด้วย `FILLBOOK_AI_MAX_SEARCHES`) + สั่งให้ค้นอย่างคุ้ม
 | #19 | ปุ่มแชร์ Facebook · X · Threads · คัดลอกลิงก์ ในหน้าอ่าน Market Digest สาธารณะ |
+| #70 | สรุปผลรายเดือน + "ทำตามแผนไหม" ในหน้าบันทึกบทเรียน (ผลจริงเทียบแผนที่ตั้งตอนเข้า · ฝืนข้อแดง · แยกกลยุทธ์/ธีม) |
 | #69 | ข้อมูลพอร์ต (เงินสด · เงินตั้งต้น · หุ้นที่ถือ) รวมก่อนเขียน — 2 เครื่องไม่ทับกัน (ครบ 3 ขั้นของงานซิงก์) |
 | #68 | CLAUDE.md: แก้เลข PR |
 | #67 | ดึงข้อมูลล่าสุดเองเมื่อสลับกลับมาที่แอป + กันเลขเทรดซ้ำระหว่าง 2 เครื่อง (insert + ย้าย id) + ลองส่งใหม่เมื่อเขียนไม่สำเร็จ |
