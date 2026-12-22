@@ -270,6 +270,19 @@
     );
   }
 
+  // โน้ตการเทรด (กฎ + บทเรียน จากหน้า "เช็คก่อนเทรด" — settings.planNotes) โผล่ตอนปิดไม้ · พับได้ · อ่านอย่างเดียว
+  function CloseNotes() {
+    const settings = window.useSettings();
+    const note = settings.planNotes || '';
+    if (!note || !window.FBDigest) return null;
+    return (
+      <details className="close-notes" open style={{ gridColumn: '1 / -1' }}>
+        <summary>📖 โน้ตการเทรด — อ่านก่อนปิดไม้</summary>
+        <div className="md plan-notes" dangerouslySetInnerHTML={{ __html: window.FBDigest.md(note) }} />
+      </details>
+    );
+  }
+
   function TradeForm({ initial, onSave, onCancel, onDelete }) {
     const T = window.TL;
     const [f, setF] = useState(initial);
@@ -400,6 +413,7 @@
             )}
 
             {closed && <>
+              {!isStock && <CloseNotes />}
               <Field label="วันที่ปิด" hint="Close"><input className="input" type="date" value={f.closeDate || ''} onChange={e => set('closeDate', e.target.value)} /></Field>
               {isMulti ? (
                 <>
