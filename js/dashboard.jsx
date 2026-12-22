@@ -32,7 +32,7 @@
       const notionalTotal = sellPutOpen.reduce((s, t) => s + (t.strike || 0) * Math.abs(t.contracts || 0) * 100, 0);
       // portfolio — same account, NLV = total value already
       const stocks = state.stocks || [];
-      const portfolio = state.portfolio || { totalDeposit: 67000, cash: 38900 };
+      const portfolio = state.portfolio || { totalDeposit: 0, cash: 0 };
       const totalPortfolio = lastNLV;
       const totalDeposit = window.investedOf(portfolio, daily).total;
       const totalReturn = totalPortfolio - totalDeposit;

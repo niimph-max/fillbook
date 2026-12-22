@@ -155,7 +155,7 @@
     const state = window.useStore();
     const T = window.TL;
     const stocks = state.stocks || [];
-    const portfolio = state.portfolio || { totalDeposit: 67000, cash: 38900 };
+    const portfolio = state.portfolio || { totalDeposit: 0, cash: 0 };
     const daily = state.daily.slice().filter(d => d && d.date).sort((a, b) => a.date.localeCompare(b.date));
     const lastNLV = daily.length ? daily[daily.length - 1].nlv : 0;
     const inv = window.investedOf(portfolio, daily);
