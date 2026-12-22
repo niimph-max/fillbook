@@ -183,6 +183,7 @@
   }
   function resetLocalCache() {
     clearWatchBase(); watchDirty = false; clearTimeout(watchTimer);
+    metaBase = {}; metaDirty.clear(); clearTimeout(metaTimer); try { localStorage.removeItem(META_BASE_KEY); } catch (e) {}
     pendingNew.clear(); failedWrites.clear(); lastSyncAt = 0; try { localStorage.removeItem(NEW_KEY); } catch (e) {}
     root = freshRoot();
     state = root.data[root.current];
@@ -316,11 +317,93 @@
     return true;
   }
   // portfolio meta + stocks ride in the daily_nlv table as a reserved __meta__<pid> row so they sync across devices
-  function sbSaveMeta(pid) {
-    const d = root.data[pid]; if (!d) return;
-    const nm = (root.portfolios.find(p => p.id === pid) || {}).name;
-    sbSave('daily_nlv', { date: metaKey(pid), data: { __meta: true, portfolioId: pid, name: nm, portfolio: d.portfolio, stocks: d.stocks, positions: d.positions }, updated_at: nowISO() });
+  // ก้อนข้อมูลพอร์ต (__meta__<pid>: ชื่อ + เงินสด/เงินตั้งต้น + หุ้นที่ถือ) — รวมก่อนเขียนแบบเดียวกับ __watchlist__
+  const META_BASE_KEY = 'ozl_meta_base';
+  let metaBase = {};                       // pid → ก้อนล่าสุดที่เห็นบน cloud
+  try { metaBase = JSON.parse(localStorage.getItem(META_BASE_KEY) || '{}') || {}; } catch (e) { metaBase = {}; }
+  function setMetaBase(pid, m) { metaBase[pid] = clone(m); try { localStorage.setItem(META_BASE_KEY, JSON.stringify(metaBase)); } catch (e) {} }
+  function localMeta(pid) {
+    const d = root.data[pid] || {};
+    return { name: (root.portfolios.find(p => p.id === pid) || {}).name, portfolio: d.portfolio, stocks: d.stocks, positions: d.positions };
   }
+  // b = base, m = เครื่องนี้, t = cloud · ช่องไหน cloud ไม่มี (แถวเก่า) → ใช้ของเครื่องนี้
+  function mergeMeta(b, m, t) {
+    b = b || {};
+    return {
+      name: t.name === undefined ? m.name : merge3(b.name, m.name, t.name),
+      portfolio: t.portfolio === undefined ? m.portfolio : merge3(b.portfolio, m.portfolio, t.portfolio),
+      stocks: !Array.isArray(t.stocks) ? m.stocks : mergeItems(b.stocks, m.stocks, t.stocks),
+      positions: !Array.isArray(t.positions) ? m.positions : mergeItems(b.positions, m.positions, t.positions),
+    };
+  }
+  function applyMeta(pid, mm) {
+    const d = root.data[pid]; if (!d) return;
+    const cur = localMeta(pid);
+    if (deepEq(cur, mm)) return;
+    root = { ...root,
+      portfolios: root.portfolios.map(p => (p.id === pid && mm.name) ? { ...p, name: mm.name } : p),
+      data: { ...root.data, [pid]: { ...d, portfolio: mm.portfolio || d.portfolio, stocks: mm.stocks || d.stocks, positions: mm.positions || d.positions } } };
+    state = curSlice();
+    notify();
+  }
+  const metaDirty = new Set(); let metaBusy = false, metaTimer = null;
+  function sbSaveMeta(pid) {
+    if (!root.data[pid]) return;
+    metaDirty.add(pid); mutSeq++;
+    if (!cloudOn) return;
+    clearTimeout(metaTimer);
+    metaTimer = setTimeout(flushMeta, 300);
+  }
+  async function flushMeta() {
+    if (!cloudOn || !metaDirty.size) return;
+    if (metaBusy) { clearTimeout(metaTimer); metaTimer = setTimeout(flushMeta, 300); return; }
+    metaBusy = true; setSyncStatus('syncing');
+    let failed = false;
+    for (const pid of [...metaDirty]) {
+      metaDirty.delete(pid);
+      try {
+        if (!root.data[pid]) continue;
+        const key = metaKey(pid);
+        const pack = mm => ({ data: { __meta: true, portfolioId: pid, name: mm.name, portfolio: mm.portfolio, stocks: mm.stocks, positions: mm.positions }, updated_at: nowISO() });
+        let done = false;
+        for (let attempt = 0; attempt < 4 && !done; attempt++) {
+          const { data: row, error } = await sb.from('daily_nlv').select('data,updated_at').eq('date', key).maybeSingle();
+          if (error) throw error;
+          const their = row && row.data && row.data.__meta ? row.data : null;
+          // ---- ห้ามมี await ในช่วงนี้ ----
+          let mm = localMeta(pid);
+          if (their && metaBase[pid]) { mm = mergeMeta(metaBase[pid], mm, their); applyMeta(pid, mm); }
+          if (their) setMetaBase(pid, their);
+          const out = clone(mm);
+          if (row) {
+            let q = sb.from('daily_nlv').update(pack(out)).eq('date', key);
+            q = row.updated_at == null ? q.is('updated_at', null) : q.eq('updated_at', row.updated_at);
+            const { data: hit, error: e2 } = await q.select('date');
+            if (e2) throw e2;
+            if (!hit || !hit.length) continue;
+          } else {
+            const { error: e2 } = await sb.from('daily_nlv').upsert({ date: key, ...pack(out) });
+            if (e2) throw e2;
+          }
+          setMetaBase(pid, out);
+          done = true;
+        }
+        if (!done) {
+          const out = clone(localMeta(pid));
+          const { error: e3 } = await sb.from('daily_nlv').upsert({ date: key, ...pack(out) });
+          if (e3) throw e3;
+          setMetaBase(pid, out);
+        }
+      } catch (e) {
+        console.error('Supabase portfolio write error:', e);
+        metaDirty.add(pid); failed = true;
+      }
+    }
+    metaBusy = false;
+    setSyncStatus(failed || failedWrites.size ? 'error' : (pendingWrites ? 'syncing' : 'synced'));
+    if (metaDirty.size && cloudOn && navigator.onLine !== false) { clearTimeout(metaTimer); metaTimer = setTimeout(flushMeta, failed ? 15000 : 300); }
+  }
+  try { window.addEventListener('online', () => { if (metaDirty.size) flushMeta(); }); } catch (e) {}
   // global watchlist (shared, not per-portfolio)
   // ---- merge-before-write ของแถว __watchlist__ (Watchlist + settings ทั้งก้อน) ----
   // เดิม: ส่งทั้งก้อนทับ → เครื่องที่เปิดค้าง (ข้อมูลเก่า) ทับของที่อีกเครื่องเพิ่งแก้
@@ -453,6 +536,7 @@
     dl.push({ date: WATCH_KEY, data: { __watchlist: true, items: root.watchlist || [], settings: root.settings || {} }, updated_at: nowISO() });
     await Promise.all([ sbUpsert('trades', tr), sbUpsert('daily_nlv', dl), sbUpsert('leaps', lp) ]);
     setWatchBase(root.watchlist, root.settings); watchDirty = false;
+    Object.keys(root.data).forEach(pid => setMetaBase(pid, localMeta(pid))); metaDirty.clear();
   }
 
   let syncBusy = false, lastSyncAt = 0;
@@ -467,7 +551,7 @@
   // รอให้การเขียนที่ค้างส่งเสร็จ (สูงสุด ms) → true = ว่างแล้ว
   async function waitIdle(ms) {
     const t0 = Date.now();
-    while (pendingWrites > 0 || watchBusy || watchDirty) {
+    while (pendingWrites > 0 || watchBusy || watchDirty || metaBusy || metaDirty.size) {
       if (Date.now() - t0 > ms) return false;
       await new Promise(r => setTimeout(r, 150));
     }
@@ -480,6 +564,7 @@
       if (!cloudOn || syncBusy || document.visibilityState !== 'visible' || navigator.onLine === false) return;
       if (failedWrites.size) await retryFailed();
       if (watchDirty && !watchBusy) flushWatch();
+      if (metaDirty.size && !metaBusy) flushMeta();
       pendingNew.forEach(e => { if (!e.busy) pushNew(e.table, e.id); });
       if (Date.now() - lastSyncAt < (window.OZL_REFRESH_MS != null ? window.OZL_REFRESH_MS : REFRESH_MS)) return;
       if (!(await waitIdle(6000)) || failedWrites.size || pendingNew.size) return;   // ยังมีของในเครื่องที่ไม่ขึ้น cloud → ไม่ดึงทับ
@@ -558,9 +643,18 @@
         extras.forEach(row => localOnly[kind].push({ pid, row }));
         return [...cloudLive, ...extras];
       };
+      const metaResave = [];
       ids.forEach(pid => {
         const existing = ensureSlice(root.data[pid] ? { ...root.data[pid] } : null);
         const b = byPid[pid] || { trades: [], daily: [], leaps: [] };
+        // ก้อนข้อมูลพอร์ต: มี base → รวม 3 ทาง (ของที่แก้ค้างในเครื่องไม่หาย ไม่ทับของเครื่องอื่น) · ไม่มี base → cloud ชนะ (เดิม)
+        const cloudMeta = metaByPid[pid];
+        if (cloudMeta && metaBase[pid] && root.data[pid]) {
+          const mm = mergeMeta(metaBase[pid], localMeta(pid), cloudMeta);
+          metaByPid[pid] = { ...cloudMeta, ...mm };
+          if (!deepEq(mm, { name: cloudMeta.name, portfolio: cloudMeta.portfolio, stocks: cloudMeta.stocks, positions: cloudMeta.positions })) metaResave.push(pid);
+        }
+        if (cloudMeta) setMetaBase(pid, cloudMeta);
         const meta = metaByPid[pid];
         newData[pid] = ensureSlice({
           trades: mergeKeep(b.trades, existing.trades, 'id', 'trades', pid),
@@ -630,6 +724,7 @@
         Object.keys((delMap.trades) || {}).forEach(k => { if (cloudTradeIds.has(k)) sbDel('trades', 'id', /^\d+$/.test(k) ? +k : k); });
         Object.keys((delMap.leaps) || {}).forEach(k => { if (cloudLeapIds.has(k)) sbDel('leaps', 'id', /^\d+$/.test(k) ? +k : k); });
       } catch (e) { console.error('tombstone purge failed', e); }
+      metaResave.forEach(pid => sbSaveMeta(pid));
       if (reupOk) { pendingNew.clear(); saveNew(); }   // ของในเครื่องที่ cloud ไม่มี ถูกส่งขึ้นแล้วด้านบน
       lastSyncAt = Date.now();
       notify();
