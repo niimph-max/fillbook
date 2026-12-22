@@ -37,6 +37,7 @@
         return {
           select(cols) { return qb.select(cols); },
           upsert(rows) { return qb.upsert(rows, { onConflict }); },
+          update(vals) { return qb.update(vals); },
           delete() { return qb.delete(); },
         };
       },
@@ -180,6 +181,7 @@
     return { current: 'p1', portfolios: DEFAULT_PORTFOLIOS.slice(), data: { p1: ensureSlice(emptySlice()) }, watchlist: [], settings: {} };
   }
   function resetLocalCache() {
+    clearWatchBase(); watchDirty = false; clearTimeout(watchTimer);
     root = freshRoot();
     state = root.data[root.current];
     _id = computeNextId();
@@ -246,9 +248,123 @@
     sbSave('daily_nlv', { date: metaKey(pid), data: { __meta: true, portfolioId: pid, name: nm, portfolio: d.portfolio, stocks: d.stocks, positions: d.positions }, updated_at: nowISO() });
   }
   // global watchlist (shared, not per-portfolio)
-  function sbSaveWatchlist() {
-    sbSave('daily_nlv', { date: WATCH_KEY, data: { __watchlist: true, items: root.watchlist || [], settings: root.settings || {} }, updated_at: nowISO() });
+  // ---- merge-before-write ของแถว __watchlist__ (Watchlist + settings ทั้งก้อน) ----
+  // เดิม: ส่งทั้งก้อนทับ → เครื่องที่เปิดค้าง (ข้อมูลเก่า) ทับของที่อีกเครื่องเพิ่งแก้
+  // ใหม่: จำ "base" = ก้อนล่าสุดที่เห็นบน cloud · ก่อนเขียนดึงก้อนปัจจุบัน (theirs) มารวม 3 ทาง
+  //   ส่วนที่เครื่องนี้ไม่ได้แก้ (mine == base) → ใช้ของ cloud · ส่วนที่แก้ → ใช้ของเครื่องนี้
+  //   object ซ้อน (valuations, tickerNotes, checklist, deleted …) รวมทีละ key · array = ชิ้นเดียว
+  const BASE_KEY = 'ozl_watch_base';       // base ล่าสุด (ไว้รวมของที่แก้ตอนออฟไลน์หลังเปิดแอปใหม่)
+  const BACKUP_KEY = 'ozl_watch_backups';  // สำเนาก้อน cloud ก่อนเขียนทับ 5 ชุดล่าสุด (ห่างกัน ≥10 นาที)
+  const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  function deepEq(a, b) {
+    if (a === b) return true;
+    if (a == null || b == null || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    if (Array.isArray(a)) { if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (!deepEq(a[i], b[i])) return false; return true; }
+    const ka = Object.keys(a).filter(k => a[k] !== undefined), kb = Object.keys(b).filter(k => b[k] !== undefined);
+    if (ka.length !== kb.length) return false;
+    for (const k of ka) if (!deepEq(a[k], b[k])) return false;
+    return true;
   }
+  function merge3(b, m, t) {
+    if (deepEq(m, b)) return t;          // เครื่องนี้ไม่ได้แก้ → ของ cloud (รวมกรณี cloud ลบ)
+    if (deepEq(t, b)) return m;          // cloud ไม่เปลี่ยน → ของเครื่องนี้
+    if (isObj(m) && isObj(t)) {
+      const bb = isObj(b) ? b : {}, out = {};
+      new Set([...Object.keys(t), ...Object.keys(m)]).forEach(k => { const v = merge3(bb[k], m[k], t[k]); if (v !== undefined) out[k] = v; });
+      return out;
+    }
+    return m;                            // แก้ชิ้นเดียวกันทั้งคู่ → เครื่องที่บันทึกทีหลังชนะ
+  }
+  const clone = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  const byId = arr => { const o = {}; (arr || []).forEach(w => { if (w && w.id != null) o['i' + w.id] = w; }); return o; };
+  // รวม Watchlist ทีละรายการ (ตาม id) · สองเครื่องเพิ่มรายการใหม่ได้ id ชนกัน → ของเครื่องนี้ย้ายไป id ใหม่
+  function mergeItems(bArr, mArr, tArr) {
+    const b = byId(bArr), t = byId(tArr);
+    let max = _id - 1; (tArr || []).concat(mArr || []).forEach(w => { if (w && w.id > max) max = w.id; });
+    const mFixed = (mArr || []).map(w => (w && !b['i' + w.id] && t['i' + w.id] && !deepEq(w, t['i' + w.id])) ? { ...w, id: ++max } : w);
+    if (max >= _id) _id = max + 1;
+    const merged = merge3(b, byId(mFixed), t) || {};
+    const seen = new Set(), out = [];
+    (tArr || []).concat(mFixed).forEach(w => { const k = w && 'i' + w.id; if (k && merged[k] && !seen.has(k)) { seen.add(k); out.push(merged[k]); } });
+    return out;
+  }
+  let watchBase = null;                    // { items, settings } — null = ยังไม่รู้ (ใช้พฤติกรรมเดิม)
+  try { const r = localStorage.getItem(BASE_KEY); if (r) watchBase = JSON.parse(r); } catch (e) {}
+  function setWatchBase(items, settings) {
+    watchBase = { items: clone(items || []), settings: clone(settings || {}) };
+    try { localStorage.setItem(BASE_KEY, JSON.stringify(watchBase)); } catch (e) {}
+  }
+  function clearWatchBase() { watchBase = null; try { localStorage.removeItem(BASE_KEY); localStorage.removeItem(BACKUP_KEY); } catch (e) {} }
+  function backupWatch(data) {
+    try {
+      const list = JSON.parse(localStorage.getItem(BACKUP_KEY) || '[]');
+      if (list.length && Date.now() - list[0].at < 6e5) return;
+      list.unshift({ at: Date.now(), data });
+      localStorage.setItem(BACKUP_KEY, JSON.stringify(list.slice(0, 5)));
+    } catch (e) { try { localStorage.removeItem(BACKUP_KEY); } catch (e2) {} }
+  }
+  let watchTimer = null, watchBusy = false, watchDirty = false;
+  function sbSaveWatchlist() {
+    watchDirty = true;
+    if (!cloudOn) return;
+    clearTimeout(watchTimer);
+    watchTimer = setTimeout(flushWatch, 300);
+  }
+  async function flushWatch() {
+    if (!cloudOn || !watchDirty) return;
+    if (watchBusy) { clearTimeout(watchTimer); watchTimer = setTimeout(flushWatch, 300); return; }
+    watchBusy = true; watchDirty = false;
+    setSyncStatus('syncing');
+    try {
+      // เขียนแบบมีเงื่อนไข (updated_at ต้องยังเท่ากับตอนที่อ่าน) — ถ้าอีกเครื่องเขียนแทรก → อ่านใหม่ รวมใหม่ (สูงสุด 4 รอบ)
+      let done = false;
+      for (let attempt = 0; attempt < 4 && !done; attempt++) {
+        const { data: row, error } = await sb.from('daily_nlv').select('data,updated_at').eq('date', WATCH_KEY).maybeSingle();
+        if (error) throw error;
+        const their = row && row.data && row.data.__watchlist ? row.data : null;
+        // ---- ช่วงนี้ห้ามมี await: รวมแล้วอัปเดต root ทันที กันของที่ผู้ใช้เพิ่งพิมพ์หาย ----
+        let items = root.watchlist || [], settings = root.settings || {};
+        if (their && watchBase) {
+          const tItems = Array.isArray(their.items) ? their.items : [], tSet = their.settings || {};
+          items = mergeItems(watchBase.items, items, tItems);
+          settings = merge3(watchBase.settings, settings, tSet) || {};
+          if (!deepEq(items, root.watchlist) || !deepEq(settings, root.settings)) { root = { ...root, watchlist: items, settings }; notify(); }
+          setWatchBase(tItems, tSet);
+          if (!deepEq({ items: tItems, settings: tSet }, { items, settings })) backupWatch(their);
+        }
+        const out = { items: clone(items), settings: clone(settings) };
+        const rec = { data: { __watchlist: true, items: out.items, settings: out.settings }, updated_at: nowISO() };
+        if (row) {
+          let q = sb.from('daily_nlv').update(rec).eq('date', WATCH_KEY);
+          q = row.updated_at == null ? q.is('updated_at', null) : q.eq('updated_at', row.updated_at);
+          const { data: hit, error: e2 } = await q.select('date');
+          if (e2) throw e2;
+          if (!hit || !hit.length) continue;          // มีคนเขียนแทรก → วนอ่านใหม่
+        } else {
+          const { error: e2 } = await sb.from('daily_nlv').upsert({ date: WATCH_KEY, ...rec });
+          if (e2) throw e2;
+        }
+        setWatchBase(out.items, out.settings);
+        done = true;
+      }
+      if (!done) {
+        // เขียนแบบมีเงื่อนไขไม่ผ่าน 4 รอบ (ไม่ควรเกิด) → เขียนตรงเหมือนเดิม ดีกว่าไม่บันทึกเลย (ข้อมูลรวมกับ cloud ล่าสุดแล้ว)
+        const { error: e3 } = await sb.from('daily_nlv').upsert({ date: WATCH_KEY, data: { __watchlist: true, items: clone(root.watchlist || []), settings: clone(root.settings || {}) }, updated_at: nowISO() });
+        if (e3) throw e3;
+        setWatchBase(root.watchlist, root.settings);
+      }
+      setSyncStatus('synced');
+    } catch (e) {
+      console.error('Supabase settings write error:', e);
+      watchDirty = true;                   // ยังไม่ขึ้น cloud → ลองใหม่ตอนบันทึกครั้งถัดไป / เน็ตกลับมา
+      setSyncStatus('error');
+    } finally {
+      watchBusy = false;
+      if (watchDirty && cloudOn && navigator.onLine !== false) { clearTimeout(watchTimer); watchTimer = setTimeout(flushWatch, 15000); }
+    }
+  }
+  try { window.addEventListener('online', () => { if (watchDirty) flushWatch(); }); } catch (e) {}
 
   // ---- initial sync from Supabase ----
   async function uploadAll() {
@@ -262,6 +378,7 @@
     }
     dl.push({ date: WATCH_KEY, data: { __watchlist: true, items: root.watchlist || [], settings: root.settings || {} }, updated_at: nowISO() });
     await Promise.all([ sbUpsert('trades', tr), sbUpsert('daily_nlv', dl), sbUpsert('leaps', lp) ]);
+    setWatchBase(root.watchlist, root.settings); watchDirty = false;
   }
 
   async function initSync() {
@@ -297,7 +414,11 @@
       const ids = new Set([...root.portfolios.map(p => p.id), ...Object.keys(byPid)]);
       const newData = { ...root.data };
       // deletion tombstones: union of what this device knows + what the cloud carries
-      const delMap = unionDeleted(root.settings && root.settings.deleted, cloudSettings && cloudSettings.deleted);
+      // มี base (เครื่องนี้เคยซิงก์แล้ว) → รวม 3 ทาง: ของที่แก้ค้างในเครื่อง (เช่น ตอนออฟไลน์) ไม่หาย และไม่ทับของเครื่องอื่น
+      const useBase = !!watchBase && (cloudWatch != null || cloudSettings != null);
+      const mergedSettings = useBase ? (merge3(watchBase.settings, root.settings || {}, cloudSettings || {}) || {}) : null;
+      const mergedWatch = useBase ? mergeItems(watchBase.items, root.watchlist || [], cloudWatch || []) : null;
+      const delMap = useBase ? unionDeleted(mergedSettings.deleted, null) : unionDeleted(root.settings && root.settings.deleted, cloudSettings && cloudSettings.deleted);
       const tombKey = (kind, pid, r) => kind === 'daily' ? dailyKey(pid, r.date) : String(r.id);
       // local rows the cloud doesn't have yet — kept (never overwritten) and re-uploaded below so nothing is lost
       const localOnly = { trades: [], daily: [], leaps: [] };
@@ -333,7 +454,14 @@
       // cloud meta now carries the portfolio name → it wins, so names match on every device
       const mergedPortfolios = [...root.portfolios.map(p => ({ ...p, name: metaName(p.id) || p.name })), ...extraPortfolios];
 
-      root = { ...root, data: newData, portfolios: mergedPortfolios, watchlist: cloudWatch != null ? cloudWatch : (root.watchlist || []), settings: { ...(root.settings || {}), ...(cloudSettings || {}), deleted: delMap } };
+      root = { ...root, data: newData, portfolios: mergedPortfolios,
+        watchlist: useBase ? mergedWatch : (cloudWatch != null ? cloudWatch : (root.watchlist || [])),
+        settings: useBase ? { ...mergedSettings, deleted: delMap } : { ...(root.settings || {}), ...(cloudSettings || {}), deleted: delMap } };
+      if (cloudWatch != null || cloudSettings != null) {
+        setWatchBase(cloudWatch || [], cloudSettings || {});
+        // เครื่องนี้มีของที่ cloud ยังไม่มี → ส่งขึ้น (ผ่านตัวรวมเดิม)
+        if (!deepEq({ i: root.watchlist, s: root.settings }, { i: cloudWatch || [], s: cloudSettings || {} })) sbSaveWatchlist();
+      }
       if (!root.data[root.current]) root.current = root.portfolios[0].id;
       // one-time rename: Dad&Mom → Baan Singthong Fund (cloud meta carries the name, so push it up too)
       root.portfolios.filter(p => /^\s*dad\s*&?\s*mom\s*$/i.test(p.name || '')).forEach(p => {
