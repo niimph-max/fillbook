@@ -34,7 +34,7 @@
 - **ไลบรารีจาก CDN ทุกตัวล็อกเวอร์ชัน + `integrity` (SRI)** จาก unpkg: React 18.3.1 (**production.min**), Babel, html2canvas 1.4.1, supabase-js 2.121.0 (app/login/onboarding/admin) · จะอัปเกรด: ติดตั้งเวอร์ชันนั้นจาก npm → `openssl dgst -sha384 -binary <ไฟล์> | base64` → แก้ทั้ง URL + hash + รายการ `CDN` ใน `sw.js` (ไฟล์ใน npm = ไฟล์ที่ unpkg เสิร์ฟ) · hash ผิด = ไลบรารีไม่โหลด แอปพัง → ทดสอบด้วย Playwright ก่อนเสมอ
 - แอปใช้ React 18 UMD + Babel standalone (JSX แปลงในเบราว์เซอร์) — แต่ละ `<script type="text/babel">` แยก scope → แชร์ของผ่าน `Object.assign(window, {...})`
 - Supabase: config ที่ `js/supabase-config.js` (มีแค่ URL + **anon key** ซึ่งเปิดเผยได้โดยออกแบบ ตัวกันจริงคือ RLS) · **ห้าม commit service key**
-- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v87`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
+- **แก้ JS/CSS แล้วต้องขยับ `CACHE_VERSION` ใน `sw.js`** (ตอนนี้ `fillbook-v88`) ไม่งั้นมือถือ/แอปที่ติดตั้งไว้จะใช้ไฟล์เก่า
 
 ```
 index.html        หน้าแรก (ข่าว + ความรู้) — ไทยล้วน ไม่โหลด i18n
@@ -180,6 +180,7 @@ login.html        เข้าสู่ระบบ · onboarding.html = ปิ�
 | #17 | หน้า "ถาม AI" — ถาม-ตอบออปชั่น + ข่าวหุ้น (ค้นเว็บ) |
 | #18 | ค้นเว็บได้ 5 ครั้ง/คำถาม (ปรับได้ด้วย `FILLBOOK_AI_MAX_SEARCHES`) + สั่งให้ค้นอย่างคุ้ม
 | #19 | ปุ่มแชร์ Facebook · X · Threads · คัดลอกลิงก์ ในหน้าอ่าน Market Digest สาธารณะ |
+| #73 | เอาตัวเลขเงินเก่าที่ฝังเป็นค่าเริ่มต้นของพอร์ตออก (เป็น 0) |
 | #72 | โน้ตการเทรดโผล่ในฟอร์มตอนปิดไม้ออปชั่น (อ่านก่อนปิด) |
 | #71 | ลบของเก่า: ระบบ Pro/หน้าอัปเกรด · คำแปลอังกฤษ · หน้าสมัคร (เหลือ redirect) · admin.html · guide.html · ไฟล์ preview |
 | #70 | สรุปผลรายเดือน + "ทำตามแผนไหม" ในหน้าบันทึกบทเรียน (ผลจริงเทียบแผนที่ตั้งตอนเข้า · ฝืนข้อแดง · แยกกลยุทธ์/ธีม) |

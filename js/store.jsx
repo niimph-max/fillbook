@@ -666,7 +666,7 @@
           portfolio: (meta && meta.portfolio) ? meta.portfolio
             : ((existing.portfolio && (existing.portfolio.totalDeposit || existing.portfolio.cash))
             ? existing.portfolio
-            : (pid === 'p1' ? { totalDeposit: 67000, cash: 38900 } : { totalDeposit: 0, cash: 0 })),
+            : { totalDeposit: 0, cash: 0 }),
         });
       });
       // make sure any newly-seen pid is registered in the portfolio list
