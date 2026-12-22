@@ -20,7 +20,7 @@
   const _res = (data) => Promise.resolve({ data: data || [], error: null });
   const _q = {
     select() { return this; }, order() { return _res([]); },
-    upsert() { return _res(null); }, delete() { return this; }, eq() { return _res(null); },
+    upsert() { return _res(null); }, insert() { return _res(null); }, delete() { return this; }, eq() { return _res(null); },
   };
   const stubSb = { from() { return _q; } };
   let sb = stubSb;          // swapped to the real client by Store.enableCloud()
@@ -38,6 +38,7 @@
           select(cols) { return qb.select(cols); },
           upsert(rows) { return qb.upsert(rows, { onConflict }); },
           update(vals) { return qb.update(vals); },
+          insert(rows) { return qb.insert(rows); },
           delete() { return qb.delete(); },
         };
       },
@@ -182,6 +183,7 @@
   }
   function resetLocalCache() {
     clearWatchBase(); watchDirty = false; clearTimeout(watchTimer);
+    pendingNew.clear(); failedWrites.clear(); lastSyncAt = 0; try { localStorage.removeItem(NEW_KEY); } catch (e) {}
     root = freshRoot();
     state = root.data[root.current];
     _id = computeNextId();
@@ -226,20 +228,92 @@
     return out;
   }
 
-  // fire-and-forget writes
+  // ---- การเขียนขึ้น cloud (ติดตามว่ามีค้าง/ล้มเหลวไหม — ใช้ตัดสินว่าดึงข้อมูลใหม่ได้หรือยัง) ----
+  let pendingWrites = 0;            // กำลังส่งอยู่กี่รายการ
+  let mutSeq = 0;                   // นับทุกครั้งที่เครื่องนี้แก้ข้อมูล (initSync ใช้เช็คว่ามีการแก้ระหว่างดึงไหม)
+  const failedWrites = new Map();   // key → { seq, run } รายการที่ส่งไม่สำเร็จ รอลองใหม่
+  const writeSeq = new Map();
+  function track(key, run) {
+    mutSeq++;
+    const seq = (writeSeq.get(key) || 0) + 1; writeSeq.set(key, seq);
+    pendingWrites++; setSyncStatus('syncing');
+    return Promise.resolve().then(run).then(r => { if (r && r.error) throw r.error; if (writeSeq.get(key) === seq) failedWrites.delete(key); return true; })
+      .catch(e => { console.error('Supabase write error:', e); if (writeSeq.get(key) === seq) failedWrites.set(key, { run }); return false; })
+      .then(ok => { pendingWrites--; setSyncStatus(failedWrites.size ? 'error' : (pendingWrites ? 'syncing' : 'synced')); return ok; });
+  }
+  async function retryFailed() {
+    const list = [...failedWrites.entries()];
+    await Promise.all(list.map(([key, f]) => track(key, f.run)));
+  }
+  const rowKey = (table, row) => table + ':' + (row.id != null ? row.id : row.date);
   function sbSave(table, row) {
-    setSyncStatus('syncing');
-    sb.from(table).upsert(row).then(({ error }) => {
-      if (error) { console.error('Supabase write error:', error); setSyncStatus('error'); }
-      else setSyncStatus('synced');
-    });
+    // ไม้/leap ใหม่ที่ยังไม่ยืนยันว่าขึ้น cloud → ห้าม upsert ด้วย id นี้ (อาจชนกับของเครื่องอื่น) ให้ตัว insert ส่งข้อมูลล่าสุดเอง
+    if ((table === 'trades' || table === 'leaps') && pendingNew.has(table + ':' + row.id)) { mutSeq++; pushNew(table, row.id); return; }
+    track(rowKey(table, row), () => sb.from(table).upsert(row));
   }
   function sbDel(table, col, val) {
-    setSyncStatus('syncing');
-    sb.from(table).delete().eq(col, val).then(({ error }) => {
-      if (error) { console.error('Supabase delete error:', error); setSyncStatus('error'); }
-      else setSyncStatus('synced');
-    });
+    track(table + ':' + val, () => sb.from(table).delete().eq(col, val));
+  }
+
+  // ---- ไม้/leap ใหม่: insert (ไม่ใช่ upsert) — id = max+1 ของเครื่องนี้ ถ้าเครื่องอื่นใช้ id นี้ไปแล้ว → ย้ายไป id ใหม่ ไม่ทับของเขา ----
+  const NEW_KEY = 'ozl_pending_new';   // รายการที่ยังไม่ยืนยัน (เก็บข้ามการปิดแอป → initSync เช็ค id ชนให้)
+  const pendingNew = new Map();        // 'trades:101' → { table, id, pid, busy, again, cancelled }
+  try { (JSON.parse(localStorage.getItem(NEW_KEY) || '[]')).forEach(x => pendingNew.set(x.table + ':' + x.id, { table: x.table, id: x.id, pid: x.pid })); } catch (e) {}
+  function saveNew() { try { localStorage.setItem(NEW_KEY, JSON.stringify([...pendingNew.values()].map(x => ({ table: x.table, id: x.id, pid: x.pid })))); } catch (e) {} }
+  const findLocal = (table, pid, id) => ((root.data[pid] || {})[table] || []).find(r => r.id === id);
+  function reIdLocal(table, pid, oldId, newId) {
+    const d = root.data[pid]; if (!d) return;
+    root = { ...root, data: { ...root.data, [pid]: { ...d, [table]: d[table].map(r => r.id === oldId ? { ...r, id: newId } : r) } } };
+    state = curSlice();
+  }
+  function sbInsertNew(table, id, pid) {
+    if (!cloudOn) { const r = findLocal(table, pid, id); if (r) sbSave(table, { id, data: { ...r, portfolioId: pid }, updated_at: nowISO() }); return; }
+    pendingNew.set(table + ':' + id, { table, id, pid }); saveNew();
+    pushNew(table, id);
+  }
+  function pushNew(table, id) {
+    const ent = pendingNew.get(table + ':' + id); if (!ent) return;
+    if (ent.busy) { ent.again = true; return; }
+    ent.busy = true;
+    track('new:' + table + ':' + ent.id, async () => {
+      try {
+        for (let attempt = 0; attempt < 40; attempt++) {
+          const local = findLocal(table, ent.pid, ent.id);
+          if (!local || ent.cancelled) { pendingNew.delete(table + ':' + ent.id); saveNew(); return {}; }
+          const data = { ...local, portfolioId: ent.pid };
+          const { error } = await sb.from(table).insert({ id: ent.id, data, updated_at: nowISO() });
+          let mine = !error;
+          if (error) {
+            if (error.code !== '23505') return { error };
+            // id นี้มีบน cloud แล้ว: ของเราเอง (ส่งสำเร็จแต่ไม่ได้รับคำตอบ) หรือของเครื่องอื่น?
+            const { data: ex, error: e2 } = await sb.from(table).select('data').eq('id', ent.id).maybeSingle();
+            if (e2) return { error: e2 };
+            mine = !!ex && deepEq(stripPid(ex.data), stripPid(clone(data)));
+          }
+          if (mine) {
+            const key = table + ':' + ent.id;
+            pendingNew.delete(key); saveNew();
+            const now = findLocal(table, ent.pid, ent.id);
+            if (ent.cancelled || !now) { sbDel(table, 'id', ent.id); }                       // ถูกลบระหว่างส่ง
+            else if (!deepEq(now, local)) { sbSave(table, { id: ent.id, data: { ...now, portfolioId: ent.pid }, updated_at: nowISO() }); }   // ถูกแก้ระหว่างส่ง
+            return {};
+          }
+          // ชนกับของเครื่องอื่น → ย้ายของเราไป id ถัดไป แล้วลองใหม่
+          const oldKey = table + ':' + ent.id, newId = nextId();
+          reIdLocal(table, ent.pid, ent.id, newId);
+          pendingNew.delete(oldKey); ent.id = newId; pendingNew.set(table + ':' + newId, ent); saveNew();
+          notify();
+        }
+        return { error: new Error('หา id ว่างไม่ได้') };
+      } finally { ent.busy = false; }
+    }).then(() => { if (ent.again && pendingNew.has(table + ':' + ent.id)) { ent.again = false; pushNew(table, ent.id); } });
+  }
+  // ลบไม้ที่ยังไม่ยืนยัน: ห้ามลบ/ใส่ tombstone ด้วย id นี้บน cloud (อาจเป็นของเครื่องอื่น) → คืน true = จัดการแล้ว
+  function cancelNew(table, id) {
+    const ent = pendingNew.get(table + ':' + id); if (!ent) return false;
+    ent.cancelled = true; mutSeq++;
+    if (!ent.busy) { pendingNew.delete(table + ':' + id); saveNew(); failedWrites.delete('new:' + table + ':' + id); }
+    return true;
   }
   // portfolio meta + stocks ride in the daily_nlv table as a reserved __meta__<pid> row so they sync across devices
   function sbSaveMeta(pid) {
@@ -306,7 +380,7 @@
   }
   let watchTimer = null, watchBusy = false, watchDirty = false;
   function sbSaveWatchlist() {
-    watchDirty = true;
+    watchDirty = true; mutSeq++;
     if (!cloudOn) return;
     clearTimeout(watchTimer);
     watchTimer = setTimeout(flushWatch, 300);
@@ -381,19 +455,73 @@
     setWatchBase(root.watchlist, root.settings); watchDirty = false;
   }
 
+  let syncBusy = false, lastSyncAt = 0;
   async function initSync() {
+    if (syncBusy) return;
+    syncBusy = true;
+    try {
+      // ถ้าเครื่องนี้แก้ข้อมูลระหว่างที่กำลังดึง → ผลที่ดึงมาเก่ากว่าของในเครื่อง ทิ้งแล้วดึงใหม่ (สูงสุด 3 รอบ)
+      for (let i = 0; i < 3; i++) { if (await initSyncOnce() !== 'stale') break; await waitIdle(4000); }
+    } finally { syncBusy = false; }
+  }
+  // รอให้การเขียนที่ค้างส่งเสร็จ (สูงสุด ms) → true = ว่างแล้ว
+  async function waitIdle(ms) {
+    const t0 = Date.now();
+    while (pendingWrites > 0 || watchBusy || watchDirty) {
+      if (Date.now() - t0 > ms) return false;
+      await new Promise(r => setTimeout(r, 150));
+    }
+    return true;
+  }
+  // สลับกลับมาที่แอป / เน็ตกลับ → ดึงข้อมูลล่าสุด (ถ้าห่างจากครั้งก่อนเกิน 1 นาที และไม่มีของค้างส่ง)
+  const REFRESH_MS = 60000;
+  async function refreshIfStale() {
+    try {
+      if (!cloudOn || syncBusy || document.visibilityState !== 'visible' || navigator.onLine === false) return;
+      if (failedWrites.size) await retryFailed();
+      if (watchDirty && !watchBusy) flushWatch();
+      pendingNew.forEach(e => { if (!e.busy) pushNew(e.table, e.id); });
+      if (Date.now() - lastSyncAt < (window.OZL_REFRESH_MS != null ? window.OZL_REFRESH_MS : REFRESH_MS)) return;
+      if (!(await waitIdle(6000)) || failedWrites.size || pendingNew.size) return;   // ยังมีของในเครื่องที่ไม่ขึ้น cloud → ไม่ดึงทับ
+      await initSync();
+    } catch (e) { console.error('refresh failed', e); }
+  }
+  try {
+    document.addEventListener('visibilitychange', refreshIfStale);
+    window.addEventListener('focus', refreshIfStale);
+    window.addEventListener('online', refreshIfStale);
+  } catch (e) {}
+  async function initSyncOnce() {
     setSyncStatus('syncing');
     try {
+      const seq0 = mutSeq;
       const [trades, daily, leaps] = await Promise.all([
         sbLoad('trades', 'id'),
         sbLoad('daily_nlv', 'date'),
         sbLoad('leaps', 'id'),
       ]);
+      if (mutSeq !== seq0 || pendingWrites > 0) { setSyncStatus(pendingWrites ? 'syncing' : 'synced'); return 'stale'; }
       const cloudEmpty = !trades.length && !daily.length && !leaps.length;
       if (cloudEmpty) {
         await uploadAll();
+        pendingNew.clear(); saveNew();
+        lastSyncAt = Date.now();
         setSyncStatus('synced');
         return;
+      }
+      // ไม้/leap ใหม่ที่ยังไม่ยืนยัน (เช่น เพิ่มตอนออฟไลน์แล้วปิดแอป) แต่ cloud มี id นี้เป็นของเครื่องอื่น → ย้ายของเราไป id ใหม่ก่อนรวม
+      if (pendingNew.size) {
+        const cloudBy = { trades: new Map(trades.map(t => [t.id, t])), leaps: new Map(leaps.map(l => [l.id, l])) };
+        let maxId = _id - 1; trades.concat(leaps).forEach(r => { if (typeof r.id === 'number' && r.id > maxId) maxId = r.id; });
+        [...pendingNew.values()].forEach(ent => {
+          const key = ent.table + ':' + ent.id, local = findLocal(ent.table, ent.pid, ent.id), c = cloudBy[ent.table].get(ent.id);
+          if (!local) { pendingNew.delete(key); return; }
+          if (!c) return;                                                             // cloud ยังไม่มี → mergeKeep จะส่งขึ้นให้
+          if (deepEq(stripPid(c), clone(local))) { pendingNew.delete(key); return; }  // ของเราเอง ขึ้นไปแล้ว
+          const newId = ++maxId; reIdLocal(ent.table, ent.pid, ent.id, newId);
+          pendingNew.delete(key); pendingNew.set(ent.table + ':' + newId, { ...ent, id: newId });
+        });
+        _id = Math.max(_id, maxId + 1); saveNew();
       }
       // partition cloud rows by portfolioId (legacy rows → p1); meta rows carry portfolio+stocks
       const byPid = {};
@@ -484,6 +612,7 @@
         });
         if (seed.length) await sbUpsert('daily_nlv', seed);
       } catch (e) { console.error('seed portfolio names failed', e); }
+      let reupOk = true;
       // re-upload any local-only rows so they persist on the cloud (prevents loss when logging in on a device that had unsynced local data)
       try {
         const upTr = localOnly.trades.map(({ pid, row }) => ({ id: row.id, data: { ...row, portfolioId: pid }, updated_at: nowISO() }));
@@ -494,15 +623,17 @@
         if (upDl.length) ups.push(sbUpsert('daily_nlv', upDl));
         if (upLp.length) ups.push(sbUpsert('leaps', upLp));
         if (ups.length) await Promise.all(ups);
-      } catch (e) { console.error('re-upload local-only rows failed', e); }
+      } catch (e) { console.error('re-upload local-only rows failed', e); reupOk = false; }
       // purge any tombstoned rows still lingering in the cloud (a stale device may have re-uploaded them)
       try {
         Object.keys((delMap.daily) || {}).forEach(k => { if (cloudDailyKeys.has(k)) sbDel('daily_nlv', 'date', k); });
         Object.keys((delMap.trades) || {}).forEach(k => { if (cloudTradeIds.has(k)) sbDel('trades', 'id', /^\d+$/.test(k) ? +k : k); });
         Object.keys((delMap.leaps) || {}).forEach(k => { if (cloudLeapIds.has(k)) sbDel('leaps', 'id', /^\d+$/.test(k) ? +k : k); });
       } catch (e) { console.error('tombstone purge failed', e); }
+      if (reupOk) { pendingNew.clear(); saveNew(); }   // ของในเครื่องที่ cloud ไม่มี ถูกส่งขึ้นแล้วด้านบน
+      lastSyncAt = Date.now();
       notify();
-      setSyncStatus('synced');
+      setSyncStatus(failedWrites.size ? 'error' : 'synced');
     } catch (e) {
       console.error('Supabase sync error:', e);
       setSyncStatus('error');
@@ -592,7 +723,7 @@
       clearTomb('trades', trade.id);
       setSlice({ trades: [trade, ...curSlice().trades] });
       notify();
-      sbSave('trades', { id: trade.id, data: trade, updated_at: nowISO() });
+      sbInsertNew('trades', trade.id, root.current);
       return trade;
     },
     updateTrade(id, patch) {
@@ -603,6 +734,7 @@
     },
     deleteTrade(id) {
       setSlice({ trades: curSlice().trades.filter(t => t.id !== id) });
+      if (cancelNew('trades', id)) { notify(); return; }
       addTomb('trades', id);
       notify();
       sbDel('trades', 'id', id);
@@ -680,7 +812,7 @@
       const leap = { id: nextId(), ...l, portfolioId: root.current };
       setSlice({ leaps: [...curSlice().leaps, leap] });
       notify();
-      sbSave('leaps', { id: leap.id, data: leap, updated_at: nowISO() });
+      sbInsertNew('leaps', leap.id, root.current);
       return leap;
     },
     updateLeap(id, patch) {
@@ -691,6 +823,7 @@
     },
     deleteLeap(id) {
       setSlice({ leaps: curSlice().leaps.filter(l => l.id !== id) });
+      if (cancelNew('leaps', id)) { notify(); return; }
       addTomb('leaps', id);
       notify();
       sbDel('leaps', 'id', id);
