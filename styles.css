@@ -599,6 +599,7 @@ textarea.input { resize: vertical; min-height: 64px; line-height: 1.5; }
 
 /* ---------- Plan (เช็คก่อนเทรด) ---------- */
 .plan-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:14px;align-items:start}
+.plan-notes{font-size:13.5px;line-height:1.65}.plan-notes p{margin:10px 0 4px}.plan-notes p:first-child{margin-top:0}.plan-notes ul{margin:0 0 6px;padding-left:20px}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .pstat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:10px}
 .pstat .l{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--text-faint)}
